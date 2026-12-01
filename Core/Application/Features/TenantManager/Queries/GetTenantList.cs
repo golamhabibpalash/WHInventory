@@ -2,6 +2,8 @@ using Application.Common.CQS.Queries;
 using Application.Common.Extensions;
 using Application.Common.Services.SubscriptionManager;
 using Application.Common.Services.TenantManager;
+using Application.Common.Tenancy;
+using Domain.Common;
 using MediatR;
 using Microsoft.EntityFrameworkCore;
 
@@ -14,6 +16,12 @@ public record GetTenantListDto
     public string? Slug { get; init; }
     public bool IsActive { get; init; }
     public int UserCount { get; init; }
+
+    // Usage across the tenant's own data (read in root scope). Warehouses exclude the six system ones.
+    public int ProductCount { get; init; }
+    public int WarehouseCount { get; init; }
+    public int SalesOrderCount { get; init; }
+    public int PurchaseOrderCount { get; init; }
     public DateTime? CreatedAtUtc { get; init; }
 
     // Subscription summary — null plan means the tenant has no subscription row yet.
@@ -37,15 +45,18 @@ public class GetTenantListHandler : IRequestHandler<GetTenantListRequest, GetTen
     private readonly IQueryContext _context;
     private readonly ITenantProvisioningService _tenantService;
     private readonly ITenantSubscriptionAdminService _subscriptionAdminService;
+    private readonly ITenantContext _tenantContext;
 
     public GetTenantListHandler(
         IQueryContext context,
         ITenantProvisioningService tenantService,
-        ITenantSubscriptionAdminService subscriptionAdminService)
+        ITenantSubscriptionAdminService subscriptionAdminService,
+        ITenantContext tenantContext)
     {
         _context = context;
         _tenantService = tenantService;
         _subscriptionAdminService = subscriptionAdminService;
+        _tenantContext = tenantContext;
     }
 
     public async Task<GetTenantListResult> Handle(GetTenantListRequest request, CancellationToken cancellationToken)
@@ -78,6 +89,8 @@ public class GetTenantListHandler : IRequestHandler<GetTenantListRequest, GetTen
             .GroupBy(x => x.TenantId!)
             .ToDictionary(g => g.Key, g => g.First());
 
+        var usage = await RootScopeElevation.RunAsync(_tenantContext, () => GetUsageCountsAsync(cancellationToken));
+
         var data = tenants
             .Select(x =>
             {
@@ -89,6 +102,10 @@ public class GetTenantListHandler : IRequestHandler<GetTenantListRequest, GetTen
                     Slug = x.Slug,
                     IsActive = x.IsActive,
                     UserCount = userCounts.GetValueOrDefault(x.Id, 0),
+                    ProductCount = usage.Products.GetValueOrDefault(x.Id, 0),
+                    WarehouseCount = usage.Warehouses.GetValueOrDefault(x.Id, 0),
+                    SalesOrderCount = usage.SalesOrders.GetValueOrDefault(x.Id, 0),
+                    PurchaseOrderCount = usage.PurchaseOrders.GetValueOrDefault(x.Id, 0),
                     CreatedAtUtc = x.CreatedAtUtc,
                     PlanName = sub?.PlanName,
                     SubscriptionStatusText = sub?.Status.ToString(),
@@ -98,5 +115,34 @@ public class GetTenantListHandler : IRequestHandler<GetTenantListRequest, GetTen
             .ToList();
 
         return new GetTenantListResult { Data = data };
+    }
+
+    /// <summary>
+    /// Per-tenant row counts. Must run in root scope; one grouped query per entity. Returns a tuple
+    /// rather than a nested type because the Features DI scan registers nested types as services.
+    /// </summary>
+    private async Task<(Dictionary<string, int> Products, Dictionary<string, int> Warehouses, Dictionary<string, int> SalesOrders, Dictionary<string, int> PurchaseOrders)> GetUsageCountsAsync(CancellationToken cancellationToken)
+    {
+        var products = await CountByTenantAsync(_context.Product.AsNoTracking().ApplyIsDeletedFilter(false), cancellationToken);
+        var warehouses = await CountByTenantAsync(
+            _context.Warehouse.AsNoTracking().ApplyIsDeletedFilter(false).Where(x => x.SystemWarehouse == false),
+            cancellationToken);
+        var salesOrders = await CountByTenantAsync(_context.SalesOrder.AsNoTracking().ApplyIsDeletedFilter(false), cancellationToken);
+        var purchaseOrders = await CountByTenantAsync(_context.PurchaseOrder.AsNoTracking().ApplyIsDeletedFilter(false), cancellationToken);
+
+        return (products, warehouses, salesOrders, purchaseOrders);
+    }
+
+    // Deliberately not `async`: Application.Features.* is DI-scanned by reflection, and a generic
+    // async method's compiler-generated state machine is an open generic type the container cannot
+    // construct, which crashes startup.
+    private static Task<Dictionary<string, int>> CountByTenantAsync<T>(IQueryable<T> query, CancellationToken cancellationToken)
+        where T : BaseEntity
+    {
+        return query
+            .Where(x => x.TenantId != null)
+            .GroupBy(x => x.TenantId!)
+            .Select(g => new { TenantId = g.Key, Count = g.Count() })
+            .ToDictionaryAsync(x => x.TenantId, x => x.Count, cancellationToken);
     }
 }

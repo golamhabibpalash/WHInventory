@@ -1,0 +1,38 @@
+/* ── TenantList — read-only tenant details modal ─────────────────────── */
+
+.tl-stat {
+    border: 1px solid #dee2e6;
+    border-radius: .25rem;
+    background: #f8f9fa;
+    padding: .5rem .75rem;
+    height: 100%;
+}
+
+.tl-stat-value {
+    font-size: 1.25rem;
+    font-weight: 600;
+    line-height: 1.2;
+}
+
+.tl-stat-label {
+    font-size: .8125rem;
+    color: #6c757d;
+}
+
+.tl-tab-body {
+    border: 1px solid #dee2e6;
+    border-top: none;
+    padding: .75rem;
+}
+
+.tl-scroll {
+    max-height: 50vh;
+    overflow-y: auto;
+}
+
+.tl-scroll thead th {
+    position: sticky;
+    top: 0;
+    z-index: 1;
+    background: #f8f9fa;
+}

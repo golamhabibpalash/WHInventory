@@ -14,13 +14,33 @@ const App = {
             adminLastName: '',
             errors: { name: '', slug: '', adminEmail: '', adminPassword: '' },
             isSubmitting: false,
+            // Read-only details modal. Each tab loads on first open and is cached until the modal closes.
+            selected: {},
+            activeTab: 'users',
+            detailLoading: false,
+            loadedTabs: {},
             tenantUsers: [],
-            selectedTenantName: ''
+            tenantProducts: [],
+            tenantWarehouses: [],
+            productSearch: ''
+        });
+
+        const tabs = [
+            { key: 'users', label: 'Users', icon: 'fas fa-users' },
+            { key: 'products', label: 'Products', icon: 'fas fa-box' },
+            { key: 'warehouses', label: 'Warehouses', icon: 'fas fa-warehouse' }
+        ];
+
+        const filteredProducts = Vue.computed(() => {
+            const term = state.productSearch.trim().toLowerCase();
+            if (!term) return state.tenantProducts;
+            return state.tenantProducts.filter(p =>
+                [p.number, p.name, p.productGroupName].some(v => (v ?? '').toLowerCase().includes(term)));
         });
 
         const mainGridRef = Vue.ref(null);
         const mainModalRef = Vue.ref(null);
-        const usersModalRef = Vue.ref(null);
+        const detailsModalRef = Vue.ref(null);
 
         const resetFormState = () => {
             state.id = '';
@@ -78,7 +98,9 @@ const App = {
             createMainData: async (payload) => await AxiosManager.post('/Tenant/CreateTenant', payload),
             updateMainData: async (payload) => await AxiosManager.post('/Tenant/UpdateTenant', payload),
             deleteMainData: async (id, deletedById) => await AxiosManager.post('/Tenant/DeleteTenant', { id, deletedById }),
-            getTenantUsers: async (tenantId) => await AxiosManager.get(`/Tenant/GetTenantUserList?tenantId=${tenantId}`, {}),
+            getTenantUsers: async (tenantId) => await AxiosManager.get(`/Tenant/GetTenantUserList?tenantId=${encodeURIComponent(tenantId)}`, {}),
+            getTenantProducts: async (tenantId) => await AxiosManager.get(`/Tenant/GetTenantProductList?tenantId=${encodeURIComponent(tenantId)}`, {}),
+            getTenantWarehouses: async (tenantId) => await AxiosManager.get(`/Tenant/GetTenantWarehouseList?tenantId=${encodeURIComponent(tenantId)}`, {}),
         };
 
         const methods = {
@@ -99,20 +121,54 @@ const App = {
                 const mm = String(d.getMonth() + 1).padStart(2, '0');
                 return `${dd}/${mm}/${d.getFullYear()}`;
             },
-            viewUsers: async function (tenant) {
+            formatNumber: (value) => {
+                if (value === null || value === undefined) return '—';
+                return Number(value).toLocaleString(undefined, { maximumFractionDigits: 2 });
+            },
+            summaryTiles: () => [
+                { label: 'Users', value: state.selected.userCount ?? 0, icon: 'fas fa-users' },
+                { label: 'Products', value: state.selected.productCount ?? 0, icon: 'fas fa-box' },
+                { label: 'Warehouses', value: state.selected.warehouseCount ?? 0, icon: 'fas fa-warehouse' },
+                { label: 'Sales Orders', value: state.selected.salesOrderCount ?? 0, icon: 'fas fa-file-invoice-dollar' },
+                { label: 'Purchase Orders', value: state.selected.purchaseOrderCount ?? 0, icon: 'fas fa-file-invoice' }
+            ],
+            openDetails: async function (tenant) {
+                state.selected = { ...tenant };
+                state.loadedTabs = {};
+                state.tenantUsers = [];
+                state.tenantProducts = [];
+                state.tenantWarehouses = [];
+                state.productSearch = '';
+                detailsModal.obj.show();
+                await handler.selectTab('users');
+            },
+            selectTab: async function (key) {
+                state.activeTab = key;
+                if (state.loadedTabs[key]) return;
+
+                const tenantId = state.selected.id;
                 try {
-                    state.selectedTenantName = tenant.name ?? '';
-                    state.tenantUsers = [];
-                    const response = await services.getTenantUsers(tenant.id);
-                    state.tenantUsers = response?.data?.content?.data ?? [];
-                    usersModal.obj.show();
+                    state.detailLoading = true;
+                    const loaders = {
+                        users: [services.getTenantUsers, 'tenantUsers'],
+                        products: [services.getTenantProducts, 'tenantProducts'],
+                        warehouses: [services.getTenantWarehouses, 'tenantWarehouses']
+                    };
+                    const [load, target] = loaders[key];
+                    const response = await load(tenantId);
+                    // Drop a late response if the modal has since moved on to a different tenant.
+                    if (state.selected.id !== tenantId) return;
+                    state[target] = response?.data?.content?.data ?? [];
+                    state.loadedTabs[key] = true;
                 } catch (error) {
                     Swal.fire({
                         icon: 'error',
-                        title: 'Could not load users',
+                        title: 'Could not load tenant data',
                         text: error.response?.data?.message ?? 'Please try again.',
                         confirmButtonText: 'OK'
                     });
+                } finally {
+                    state.detailLoading = false;
                 }
             },
             handleSubmit: async function () {
@@ -186,7 +242,7 @@ const App = {
                 await methods.populateMainData();
                 mainGrid.create(state.mainData);
                 mainModal.create();
-                usersModal.create();
+                detailsModal.create();
                 mainModalRef.value?.addEventListener('hidden.bs.modal', resetFormState);
             } catch (e) {
                 // Surfaced rather than swallowed: a failure here leaves an empty page with no clue.
@@ -225,6 +281,10 @@ const App = {
                         { field: 'name', headerText: 'Organisation', width: 220, minWidth: 200 },
                         { field: 'slug', headerText: 'Address', width: 160, minWidth: 140 },
                         { field: 'userCount', headerText: 'Users', width: 100, textAlign: 'Right' },
+                        { field: 'productCount', headerText: 'Products', width: 110, textAlign: 'Right' },
+                        { field: 'warehouseCount', headerText: 'Warehouses', width: 120, textAlign: 'Right' },
+                        { field: 'salesOrderCount', headerText: 'Sales Orders', width: 120, textAlign: 'Right' },
+                        { field: 'purchaseOrderCount', headerText: 'Purchase Orders', width: 140, textAlign: 'Right' },
                         { field: 'planName', headerText: 'Plan', width: 140, minWidth: 110 },
                         {
                             field: 'subscriptionStatusText', headerText: 'Subscription', width: 140, textAlign: 'Center',
@@ -245,18 +305,18 @@ const App = {
                         { text: 'Edit', tooltipText: 'Edit', prefixIcon: 'e-edit', id: 'EditCustom' },
                         { text: 'Delete', tooltipText: 'Delete', prefixIcon: 'e-delete', id: 'DeleteCustom' },
                         { type: 'Separator' },
-                        { text: 'Users', tooltipText: 'View users of this tenant', prefixIcon: 'e-people', id: 'UsersCustom' },
+                        { text: 'Details', tooltipText: 'View users, products and warehouses of this tenant (read-only)', prefixIcon: 'e-eye', id: 'DetailsCustom' },
                     ],
                     dataBound: function () {
-                        mainGrid.obj.toolbarModule.enableItems(['EditCustom', 'DeleteCustom', 'UsersCustom'], false);
-                        mainGrid.obj.autoFitColumns(['name', 'slug', 'userCount', 'planName', 'subscriptionStatusText', 'isActive', 'createdAtUtc']);
+                        mainGrid.obj.toolbarModule.enableItems(['EditCustom', 'DeleteCustom', 'DetailsCustom'], false);
+                        mainGrid.obj.autoFitColumns(['name', 'slug', 'userCount', 'productCount', 'warehouseCount', 'salesOrderCount', 'purchaseOrderCount', 'planName', 'subscriptionStatusText', 'isActive', 'createdAtUtc']);
                     },
                     rowSelected: () => {
-                        mainGrid.obj.toolbarModule.enableItems(['EditCustom', 'DeleteCustom', 'UsersCustom'],
+                        mainGrid.obj.toolbarModule.enableItems(['EditCustom', 'DeleteCustom', 'DetailsCustom'],
                             mainGrid.obj.getSelectedRecords().length === 1);
                     },
                     rowDeselected: () => {
-                        mainGrid.obj.toolbarModule.enableItems(['EditCustom', 'DeleteCustom', 'UsersCustom'],
+                        mainGrid.obj.toolbarModule.enableItems(['EditCustom', 'DeleteCustom', 'DetailsCustom'],
                             mainGrid.obj.getSelectedRecords().length === 1);
                     },
                     rowSelecting: () => {
@@ -298,8 +358,8 @@ const App = {
                             mainModal.obj.show();
                         }
 
-                        if (args.item.id === 'UsersCustom' && selected) {
-                            handler.viewUsers(selected);
+                        if (args.item.id === 'DetailsCustom' && selected) {
+                            handler.openDetails(selected);
                         }
                     }
                 });
@@ -323,17 +383,17 @@ const App = {
             }
         };
 
-        const usersModal = {
+        const detailsModal = {
             obj: null,
             create: () => {
-                usersModal.obj = new bootstrap.Modal(usersModalRef.value, {
+                detailsModal.obj = new bootstrap.Modal(detailsModalRef.value, {
                     backdrop: 'static',
                     keyboard: false
                 });
             }
         };
 
-        return { mainGridRef, mainModalRef, usersModalRef, state, handler };
+        return { mainGridRef, mainModalRef, detailsModalRef, state, handler, tabs, filteredProducts };
     }
 };
 

@@ -3,6 +3,10 @@
     ViewData["Title"] = "Tenants";
 }
 
+@section styles {
+    <link rel="stylesheet" href="~/css/tenant-list.css" asp-append-version="true" />
+}
+
 <div id="app" v-cloak>
     <div class="row">
         <div class="col-12">
@@ -109,49 +113,157 @@
         </div>
     </div>
 
-    <!-- Users of a tenant -->
-    <div class="modal fade" ref="usersModalRef" id="UsersModal" tabindex="-1" aria-hidden="true" data-bs-backdrop="static">
-        <div class="modal-dialog modal-dialog-centered modal-lg">
+    <!-- Read-only details of one tenant: usage summary plus its users, products and warehouses -->
+    <div class="modal fade" ref="detailsModalRef" id="DetailsModal" tabindex="-1" aria-hidden="true" data-bs-backdrop="static">
+        <div class="modal-dialog modal-dialog-centered modal-xl">
             <div class="modal-content">
                 <div class="modal-header bg-primary text-white">
-                    <h5 class="modal-title"><i class="fas fa-users me-2"></i>Users — {{ state.selectedTenantName }}</h5>
+                    <h5 class="modal-title"><i class="fas fa-city mr-2"></i>{{ state.selected.name }} <small>({{ state.selected.slug }})</small></h5>
                     <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
                 </div>
                 <div class="modal-body">
-                    <div v-if="state.tenantUsers.length === 0" class="text-muted text-center py-4">
-                        <i class="fas fa-user-slash me-2"></i>This tenant has no users.
+                    <div class="row mb-3">
+                        <div class="col-6 col-md mb-2" v-for="s in handler.summaryTiles()" :key="s.label">
+                            <div class="tl-stat">
+                                <div class="tl-stat-value"><i v-bind:class="s.icon + ' text-primary mr-2'"></i>{{ s.value }}</div>
+                                <div class="tl-stat-label">{{ s.label }}</div>
+                            </div>
+                        </div>
                     </div>
-                    <div v-else class="table-responsive">
-                        <table class="table table-sm table-hover align-middle">
-                            <thead class="table-light">
-                                <tr>
-                                    <th>Name</th>
-                                    <th>Email</th>
-                                    <th class="text-center">Confirmed</th>
-                                    <th class="text-center">Status</th>
-                                    <th>Created</th>
-                                </tr>
-                            </thead>
-                            <tbody>
-                                <tr v-for="u in state.tenantUsers" :key="u.id">
-                                    <td>{{ (u.firstName || '') + ' ' + (u.lastName || '') }}</td>
-                                    <td>{{ u.email }}</td>
-                                    <td class="text-center">
-                                        <i v-bind:class="u.emailConfirmed ? 'fas fa-check text-success' : 'fas fa-times text-muted'"></i>
-                                    </td>
-                                    <td class="text-center">
-                                        <span class="badge" v-bind:class="u.isBlocked ? 'bg-danger' : 'bg-success'">
-                                            {{ u.isBlocked ? 'Blocked' : 'Active' }}
-                                        </span>
-                                    </td>
-                                    <td>{{ handler.formatDate(u.createdAt) }}</td>
-                                </tr>
-                            </tbody>
-                        </table>
+
+                    <p class="text-muted small mb-2">
+                        <i class="fas fa-eye mr-1"></i>Read-only view of this tenant's data. Changes must be made by the tenant's own users.
+                    </p>
+
+                    <ul class="nav nav-tabs">
+                        <li class="nav-item" v-for="t in tabs" :key="t.key">
+                            <a href="#" class="nav-link" v-bind:class="{ active: state.activeTab === t.key }"
+                               v-on:click.prevent="handler.selectTab(t.key)">
+                                <i v-bind:class="t.icon + ' mr-1'"></i>{{ t.label }}
+                            </a>
+                        </li>
+                    </ul>
+
+                    <div class="tl-tab-body">
+                        <div v-if="state.detailLoading" class="text-muted text-center py-4">
+                            <span class="spinner-border spinner-border-sm mr-2"></span>Loading...
+                        </div>
+
+                        <!-- Users -->
+                        <template v-else-if="state.activeTab === 'users'">
+                            <div v-if="state.tenantUsers.length === 0" class="text-muted text-center py-4">
+                                <i class="fas fa-user-slash mr-2"></i>This tenant has no users.
+                            </div>
+                            <div v-else class="table-responsive tl-scroll">
+                                <table class="table table-sm table-hover align-middle mb-0">
+                                    <thead>
+                                        <tr>
+                                            <th>Name</th>
+                                            <th>Email</th>
+                                            <th class="text-center">Confirmed</th>
+                                            <th class="text-center">Status</th>
+                                            <th>Created</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        <tr v-for="u in state.tenantUsers" :key="u.id">
+                                            <td>{{ (u.firstName || '') + ' ' + (u.lastName || '') }}</td>
+                                            <td>{{ u.email }}</td>
+                                            <td class="text-center">
+                                                <i v-bind:class="u.emailConfirmed ? 'fas fa-check text-success' : 'fas fa-times text-muted'"></i>
+                                            </td>
+                                            <td class="text-center">
+                                                <span class="badge" v-bind:class="u.isBlocked ? 'bg-danger' : 'bg-success'">
+                                                    {{ u.isBlocked ? 'Blocked' : 'Active' }}
+                                                </span>
+                                            </td>
+                                            <td>{{ handler.formatDate(u.createdAt) }}</td>
+                                        </tr>
+                                    </tbody>
+                                </table>
+                            </div>
+                        </template>
+
+                        <!-- Products -->
+                        <template v-else-if="state.activeTab === 'products'">
+                            <div class="row mb-2">
+                                <div class="col-md-5">
+                                    <input v-model="state.productSearch" type="text" class="form-control form-control-sm"
+                                           placeholder="Search number, name or group">
+                                </div>
+                                <div class="col-md-7 text-md-right text-muted small pt-1">
+                                    Showing {{ filteredProducts.length }} of {{ state.tenantProducts.length }} products
+                                </div>
+                            </div>
+                            <div v-if="filteredProducts.length === 0" class="text-muted text-center py-4">
+                                <i class="fas fa-box-open mr-2"></i>No products found.
+                            </div>
+                            <div v-else class="table-responsive tl-scroll">
+                                <table class="table table-sm table-hover align-middle mb-0">
+                                    <thead>
+                                        <tr>
+                                            <th>Number</th>
+                                            <th>Name</th>
+                                            <th>Group</th>
+                                            <th>Unit</th>
+                                            <th class="text-right">Unit Price</th>
+                                            <th class="text-right">Stock</th>
+                                            <th class="text-center">Status</th>
+                                            <th>Created</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        <tr v-for="p in filteredProducts" :key="p.id">
+                                            <td>{{ p.number }}</td>
+                                            <td>{{ p.name }}</td>
+                                            <td>{{ p.productGroupName || '—' }}</td>
+                                            <td>{{ p.unitMeasureName || '—' }}</td>
+                                            <td class="text-right">{{ handler.formatNumber(p.unitPrice) }}</td>
+                                            <td class="text-right">{{ p.physical ? handler.formatNumber(p.stock) : '—' }}</td>
+                                            <td class="text-center">
+                                                <span class="badge" v-bind:class="p.isActive ? 'bg-success' : 'bg-secondary'">
+                                                    {{ p.isActive ? 'Active' : 'Inactive' }}
+                                                </span>
+                                            </td>
+                                            <td>{{ handler.formatDate(p.createdAtUtc) }}</td>
+                                        </tr>
+                                    </tbody>
+                                </table>
+                            </div>
+                        </template>
+
+                        <!-- Warehouses -->
+                        <template v-else-if="state.activeTab === 'warehouses'">
+                            <div v-if="state.tenantWarehouses.length === 0" class="text-muted text-center py-4">
+                                <i class="fas fa-warehouse mr-2"></i>This tenant has no warehouses yet.
+                            </div>
+                            <div v-else class="table-responsive tl-scroll">
+                                <table class="table table-sm table-hover align-middle mb-0">
+                                    <thead>
+                                        <tr>
+                                            <th>Name</th>
+                                            <th>Description</th>
+                                            <th class="text-right">Products In Stock</th>
+                                            <th class="text-right">Total Stock</th>
+                                            <th>Created</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        <tr v-for="w in state.tenantWarehouses" :key="w.id">
+                                            <td>{{ w.name }}</td>
+                                            <td>{{ w.description || '—' }}</td>
+                                            <td class="text-right">{{ w.productsInStock }}</td>
+                                            <td class="text-right">{{ handler.formatNumber(w.totalStock) }}</td>
+                                            <td>{{ handler.formatDate(w.createdAtUtc) }}</td>
+                                        </tr>
+                                    </tbody>
+                                </table>
+                            </div>
+                        </template>
                     </div>
                 </div>
                 <div class="modal-footer">
-                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal"><i class="fas fa-times me-2"></i>Close</button>
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal"><i class="fas fa-times mr-2"></i>Close</button>
                 </div>
             </div>
         </div>

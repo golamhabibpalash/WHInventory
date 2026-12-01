@@ -25,23 +25,6 @@ public static class TicketTenantElevation
             return await action();
         }
 
-        var callerTenantId = tenantContext.TenantId;
-        var callerWasRoot = tenantContext.IsRoot;
-        try
-        {
-            tenantContext.SetRootScope();
-            return await action();
-        }
-        finally
-        {
-            if (callerWasRoot)
-            {
-                tenantContext.SetRootScope();
-            }
-            else
-            {
-                tenantContext.SetTenant(callerTenantId);
-            }
-        }
+        return await RootScopeElevation.RunAsync(tenantContext, action);
     }
 }

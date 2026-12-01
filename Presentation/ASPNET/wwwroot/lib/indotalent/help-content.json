@@ -465,16 +465,17 @@
     "pageId": "tenants",
     "title": "Tenants (Platform Admin)",
     "description": "Manage every organisation on the platform.",
-    "overview": "Platform administration: the tenant registry lists every organisation, its subscription plan and status, and its user count. From here you create organisations, inspect their users, and handle subscription requests.",
+    "overview": "Platform administration: the tenant registry lists every organisation, its subscription plan and status, and how much it uses the system (users, products, warehouses, sales and purchase orders). From here you create organisations, inspect their data read-only, and handle subscription requests.",
     "instructions": [
       "Review the list — the Plan and Subscription columns show each tenant's current plan and status.",
       "Click Add to create a new organisation and its first administrator.",
-      "Select a tenant and click Users to see the people in that organisation.",
+      "Select a tenant and click Details to see its users, products (with stock on hand) and warehouses. This view is read-only.",
       "Use Subscription Requests (in the Logs menu) to approve or reject plan requests.",
       "Deactivate a tenant to stop its users signing in without deleting its data."
     ],
     "tips": [
       "This area is for the platform operator only; tenant administrators cannot see it.",
+      "Warehouse counts exclude the six built-in system warehouses every tenant gets.",
       "Approving a subscription request applies the plan to that tenant immediately."
     ],
     "related": [

@@ -72,6 +72,40 @@ public class TenantController : BaseApiController
         });
     }
 
+    [HttpGet("GetTenantProductList")]
+    public async Task<ActionResult<ApiSuccessResult<GetTenantProductListResult>>> GetTenantProductListAsync(
+        CancellationToken cancellationToken,
+        [FromQuery] string tenantId
+        )
+    {
+        var request = new GetTenantProductListRequest { TenantId = tenantId };
+        var response = await _sender.Send(request, cancellationToken);
+
+        return Ok(new ApiSuccessResult<GetTenantProductListResult>
+        {
+            Code = StatusCodes.Status200OK,
+            Message = $"Success executing {nameof(GetTenantProductListAsync)}",
+            Content = response
+        });
+    }
+
+    [HttpGet("GetTenantWarehouseList")]
+    public async Task<ActionResult<ApiSuccessResult<GetTenantWarehouseListResult>>> GetTenantWarehouseListAsync(
+        CancellationToken cancellationToken,
+        [FromQuery] string tenantId
+        )
+    {
+        var request = new GetTenantWarehouseListRequest { TenantId = tenantId };
+        var response = await _sender.Send(request, cancellationToken);
+
+        return Ok(new ApiSuccessResult<GetTenantWarehouseListResult>
+        {
+            Code = StatusCodes.Status200OK,
+            Message = $"Success executing {nameof(GetTenantWarehouseListAsync)}",
+            Content = response
+        });
+    }
+
     [HttpPost("CreateTenant")]
     public async Task<ActionResult<ApiSuccessResult<CreateTenantResult>>> CreateTenantAsync(CreateTenantRequest request, CancellationToken cancellationToken)
     {

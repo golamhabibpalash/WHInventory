@@ -56,6 +56,9 @@ Controllers inherit `BaseApiController`, inject `ISender`, call `_sender.Send(re
 MediatR pipeline behaviors run on every request, in order:
 1. `LoggingBehaviour` — logs request/response
 2. `ValidationBehaviour` — runs FluentValidation; throws on any failure
+3. `SubscriptionEnforcementBehaviour` — if the tenant's subscription is inactive, rejects any request whose namespace contains `.Commands` (HTTP 402 via `SubscriptionInactiveException`); queries still run. Commands that must work during a lapse (billing, login/logout, account) implement `ISubscriptionExempt`.
+
+Exception→HTTP mapping lives in `BackEnd/Common/Handlers/CustomExceptionHandler.cs` (`ValidationException`, `DbUpdateException`, `SubscriptionInactiveException`, fallback `Exception`).
 
 `AuditFieldActionFilter` (MVC action filter) injects the JWT `NameIdentifier` into `CreatedById` / `UpdatedById` before handlers run — do not set audit-user fields by hand.
 
@@ -79,6 +82,7 @@ Provider is chosen at startup from `appsettings.json` → `"DatabaseProvider"`: 
 - **Row stamping is automatic**: `DataContext.SaveChangesAsync` calls `StampTenant()`. Do not set `TenantId` by hand.
 - **Tenant resolution** (`TenantResolutionMiddleware`, after `UseAuthentication`): (1) JWT `TenantId` claim, (2) host subdomain slug (`acme.ustock.app` → tenant `acme`). Claim and host must agree or the request is 403. The first label of an IP/apex host is never treated as a slug; slug→tenant lookups are cached ~5 min.
 - **Root scope** (`ITenantContext.SetRootScope()`) sees all tenants — reserved for platform code (`Tenant` registry / `TenantController`, public sign-up provisioning). Default root admin is `admin@root.com`.
+- **Platform cross-tenant reads** wrap the query in `RootScopeElevation.RunAsync(_tenantContext, ...)` (`Core/Application/Common/Tenancy/`), which always restores the caller's scope. Read-only by contract. Because the global filter is off inside it, a query targeting one tenant must filter `TenantId` explicitly — the only place a manual tenant filter is correct. Examples: `TenantManager/Queries/GetTenantList` (usage counts), `GetTenantProductList`, `GetTenantWarehouseList`, behind `[Authorize(Roles = "Tenants")]`.
 - **New-tenant provisioning** (`TenantProvisioningService.ProvisionAsync`) temporarily switches the ambient tenant to run the system seeders (company, system warehouses, payment methods, admin user), then restores the caller's scope. Do not reorder this.
 
 Design notes: row-level `TenantId`, one-user-one-tenant, subdomain + JWT; enforcement lives only in EF query filters.
@@ -107,9 +111,15 @@ Design notes: row-level `TenantId`, one-user-one-tenant, subdomain + JWT; enforc
 
 - ASP.NET Identity (`ApplicationUser : IdentityUser`) for users and roles.
 - JWT Bearer tokens issued at login; `ExpireInMinute` and a `RefreshToken` flow are configured. The JWT also carries the `TenantId` claim.
+- **Authorization is per module role**: write endpoints use `[Authorize(Roles = "<Module>")]` (e.g. `"Warehouses"`), reads plain `[Authorize]`. Role names come from `Infrastructure/SecurityManager/Roles/RoleHelper.cs`; `PlatformRoles` (`"Tenants"`) are root-only and tenant admins cannot assign them. New controllers must follow this pattern.
 - `RequireConfirmedEmail: true` by default — SMTP must be configured for self-registration; admin-created users bypass it.
 - Default admin seeded: `admin@root.com` / `123456` (configurable in `appsettings.json` → `AspNetIdentity:DefaultAdmin`).
-- `AllowPublicTenantSignUp` — when true, any visitor can create an organisation at `/Accounts/SignUp`. The repo ships it as **`true`** in `appsettings.json` and compose does not override it (and there is no `appsettings.Production.json`), so a production deployment must explicitly set it `false` if public sign-up is unwanted.
+- `AllowPublicTenantSignUp` — when true, any visitor can create an organisation at `/Accounts/SignUp`. `appsettings.json` ships it `true`; `appsettings.Production.json` flips it (and `IsDemoVersion`) to `false`.
+- **Production startup guard** (`BackEndConfiguration.GuardProductionSecrets`): any non-Development environment refuses to boot if `Jwt:Key` or `AspNetIdentity:DefaultAdmin:Password` still hold the repo placeholders.
+
+### Subscriptions & Billing
+
+Tenants have a `TenantSubscription` against a `SubscriptionPlan` (seeded by `SubscriptionPlanSeeder`). `ISubscriptionQuotaService` enforces per-plan quotas for users, warehouses and products (called from `CreateUser`/`CreateWarehouse`/`CreateProduct`); `ISubscriptionGuard` drives read-only mode (exempt: root scope and tenants with no subscription row). Config: `appsettings.json` → `Subscription` (`DefaultPlanCode` backfills tenants without a plan at startup; `SignUpPlanCode`/`SignUpStatus` for new sign-ups) and `Stripe` (`Enabled: false` → `NullBillingGateway`, manual billing only). Implementation in `Infrastructure/SubscriptionManager/`.
 
 ### Real-time Notifications
 
@@ -120,6 +130,8 @@ SignalR hub at `/hubs/notifications` (per-user groups), driven by the `Notificat
 Razor Pages live in `Presentation/ASPNET/FrontEnd/Pages/` and are served with `/FrontEnd/Pages` as root (`FrontEndConfiguration.cs`). Each page has a paired `.cshtml.js` file: **Vue 3 Composition API** + **Syncfusion EJ2** (Grid/Charts) + Bootstrap 5 modals + SweetAlert2, with API calls through `AxiosManager` (custom wrapper in `wwwroot/lib/indotalent/`). Every JS `setup()` calls `SecurityManager.authorizePage(permissions)` and `validateToken()`.
 
 Dates are displayed as `DD/MM/YYYY` throughout.
+
+**In-app help drawer**: `wwwroot/lib/indotalent/help-manager.js` (+ `wwwroot/css/help-manager.css`) is injected into the authenticated layout and renders page-specific content from `wwwroot/lib/indotalent/help-content.json`. When adding a page, add its entry there. The long-form user manual lives in `docs/manual/`.
 
 **UI standard (binding): [`docs/FRONTEND-UI-STANDARD.md`](docs/FRONTEND-UI-STANDARD.md).** Read Section 22 before editing markup/CSS; a task meets "done" only per Section 24. Key rules for this codebase:
 - **Reuse components** — Bootstrap `.card`/`.card-header`/`.card-body` (re-styled in `Shared/AdminLTE/__css.cshtml`), `.form-card*`, Bootstrap modals, SweetAlert2, Syncfusion controls. Do not hand-roll a new variant of an existing pattern.
@@ -132,7 +144,7 @@ Dates are displayed as `DD/MM/YYYY` throughout.
 On every startup:
 1. `EnsureCreated()` creates the schema if missing.
 2. System seed runs unconditionally: default admin + roles, default tenant, company record, system warehouses (and per-tenant seeds run through the provisioning service).
-3. Demo seed runs only when `"IsDemoVersion": true` in `appsettings.json` — populates all entities with sample data. **Note:** dev `appsettings.json` ships `IsDemoVersion: true` and there is no `appsettings.Production.json`, so a Production build from this tree still seeds demo data unless `IsDemoVersion=false` is supplied via override/env.
+3. Demo seed runs only when `"IsDemoVersion": true` in `appsettings.json` — populates all entities with sample data. `appsettings.json` ships `IsDemoVersion: true`; `appsettings.Production.json` sets it `false`, and `BackEndConfiguration` also skips demo seeding whenever the environment is Production.
 
 Business dates use `appsettings.json` → `TimeZoneId` (`Asia/Dhaka`), which must match the `TZ` env in compose.
 
@@ -162,6 +174,7 @@ docker compose up -d db app   # app + database only (skip the tunnel)
 bash update.sh                # VPS-only deploy: git pull + rebuild app image + health-check on :8080
 ```
 
-- `.env` is gitignored — copy `.env.example` and adjust. Caveat: the repo compose only consumes `DB_NAME`/`DB_USER`/`DB_PASSWORD`/`CLOUDFLARE_TUNNEL_TOKEN`; the `JWT_KEY`/`ADMIN_*`/`SMTP_*` entries in `.env.example` are **not** wired to compose or the app (the container runs on `appsettings.json` defaults unless overridden separately).
+- `.env` is gitignored — copy `.env.example` and adjust. Compose runs the app as `ASPNETCORE_ENVIRONMENT=Production` and consumes `DB_NAME`/`DB_USER`/`DB_PASSWORD`/`CLOUDFLARE_TUNNEL_TOKEN` plus `JWT_KEY` (≥ 32 chars) and `ADMIN_PASSWORD` — both required, or the startup guard aborts. Other settings (SMTP, Stripe) fall back to `appsettings*.json` unless passed as `Section__Key` env vars.
+- Backups: `scripts/backup.sh` / `scripts/restore.sh` (DB dump + `app_data` together) — see `docs/BACKUP-RECOVERY.md`.
 - Compose publishes **no app port** — `:8080` is container-internal and only the `db` service exposes `5434:5432`; external access is via the Cloudflare tunnel. For local browser access use `dotnet run` instead.
 - Uploads live under `wwwroot/app_data/` (a persisted volume in compose).
