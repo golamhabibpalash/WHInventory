@@ -14,6 +14,7 @@ public class DeliveryOrderCreateInvenTransRequest : IRequest<DeliveryOrderCreate
     public string? ModuleId { get; init; }
     public string? WarehouseId { get; init; }
     public string? ProductId { get; init; }
+    public string? ProductBatchId { get; init; }
     public double? Movement { get; init; }
     public string? CreatedById { get; init; }
 }
@@ -49,7 +50,8 @@ public class DeliveryOrderCreateInvenTransHandler : IRequestHandler<DeliveryOrde
             request.ProductId,
             request.Movement,
             request.CreatedById,
-            cancellationToken);
+            cancellationToken,
+            request.ProductBatchId);
 
         return new DeliveryOrderCreateInvenTransResult
         {

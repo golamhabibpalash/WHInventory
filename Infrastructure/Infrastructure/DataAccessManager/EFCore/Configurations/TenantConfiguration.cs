@@ -1,4 +1,5 @@
 using Domain.Entities;
+using Domain.Enums;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 using static Domain.Common.Constants;
@@ -20,6 +21,7 @@ public class TenantConfiguration : IEntityTypeConfiguration<Tenant>
         builder.Property(e => e.Name).HasMaxLength(NameConsts.MaxLength).IsRequired(false);
         builder.Property(e => e.Slug).HasMaxLength(CodeConsts.MaxLength).IsRequired();
         builder.Property(e => e.IsActive).HasDefaultValue(true).IsRequired();
+        builder.Property(e => e.BusinessType).HasDefaultValue(BusinessType.GeneralRetail).IsRequired();
         builder.Property(e => e.IsDeleted).HasDefaultValue(false).IsRequired();
         builder.Property(e => e.CreatedAtUtc).IsRequired(false);
         builder.Property(e => e.CreatedById).HasMaxLength(UserIdConsts.MaxLength).IsRequired(false);

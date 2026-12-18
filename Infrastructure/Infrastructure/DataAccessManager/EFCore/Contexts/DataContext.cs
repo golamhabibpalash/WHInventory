@@ -51,11 +51,14 @@ public class DataContext : IdentityDbContext<ApplicationUser>, IEntityDbSet
     public DbSet<ProductGroup> ProductGroup { get; set; }
     public DbSet<Brand> Brand { get; set; }
     public DbSet<Product> Product { get; set; }
+    public DbSet<ProductBatch> ProductBatch { get; set; }
     public DbSet<CustomerContact> CustomerContact { get; set; }
     public DbSet<VendorContact> VendorContact { get; set; }
     public DbSet<Tax> Tax { get; set; }
     public DbSet<SalesOrder> SalesOrder { get; set; }
     public DbSet<SalesOrderItem> SalesOrderItem { get; set; }
+    public DbSet<Prescription> Prescription { get; set; }
+    public DbSet<PrescriptionItem> PrescriptionItem { get; set; }
     public DbSet<PurchaseOrder> PurchaseOrder { get; set; }
     public DbSet<PurchaseOrderItem> PurchaseOrderItem { get; set; }
     public DbSet<InventoryTransaction> InventoryTransaction { get; set; }
@@ -164,11 +167,14 @@ public class DataContext : IdentityDbContext<ApplicationUser>, IEntityDbSet
         modelBuilder.ApplyConfiguration(new ProductGroupConfiguration());
         modelBuilder.ApplyConfiguration(new BrandConfiguration());
         modelBuilder.ApplyConfiguration(new ProductConfiguration());
+        modelBuilder.ApplyConfiguration(new ProductBatchConfiguration());
         modelBuilder.ApplyConfiguration(new CustomerContactConfiguration());
         modelBuilder.ApplyConfiguration(new VendorContactConfiguration());
         modelBuilder.ApplyConfiguration(new TaxConfiguration());
         modelBuilder.ApplyConfiguration(new SalesOrderConfiguration());
         modelBuilder.ApplyConfiguration(new SalesOrderItemConfiguration());
+        modelBuilder.ApplyConfiguration(new PrescriptionConfiguration());
+        modelBuilder.ApplyConfiguration(new PrescriptionItemConfiguration());
         modelBuilder.ApplyConfiguration(new PurchaseOrderConfiguration());
         modelBuilder.ApplyConfiguration(new PurchaseOrderItemConfiguration());
         modelBuilder.ApplyConfiguration(new InventoryTransactionConfiguration());

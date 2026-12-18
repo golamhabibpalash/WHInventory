@@ -1,7 +1,9 @@
 using Application.Common.CQS.Queries;
 using Application.Common.Extensions;
 using Application.Common.Repositories;
+using Application.Common.Services.BusinessProfile;
 using Domain.Entities;
+using Domain.Enums;
 using FluentValidation;
 using MediatR;
 using Microsoft.EntityFrameworkCore;
@@ -31,6 +33,15 @@ public class UpdateProductRequest : IRequest<UpdateProductResult>
     public int? WarrantyDays { get; init; }
     public double? LowStockThreshold { get; init; }
     public bool IsActive { get; init; } = true;
+
+    // Drug-specific attributes; persisted only when the tenant has the DrugAttributes capability.
+    public string? GenericName { get; init; }
+    public string? Strength { get; init; }
+    public string? DosageForm { get; init; }
+    public string? DrugSchedule { get; init; }
+    public string? StorageConditions { get; init; }
+    public bool RequiresPrescription { get; init; } = false;
+
     public string? UpdatedById { get; init; }
 }
 
@@ -65,16 +76,19 @@ public class UpdateProductHandler : IRequestHandler<UpdateProductRequest, Update
     private readonly ICommandRepository<Product> _repository;
     private readonly IUnitOfWork _unitOfWork;
     private readonly IQueryContext _queryContext;
+    private readonly IBusinessProfileService _businessProfileService;
 
     public UpdateProductHandler(
         ICommandRepository<Product> repository,
         IUnitOfWork unitOfWork,
-        IQueryContext queryContext
+        IQueryContext queryContext,
+        IBusinessProfileService businessProfileService
         )
     {
         _repository = repository;
         _unitOfWork = unitOfWork;
         _queryContext = queryContext;
+        _businessProfileService = businessProfileService;
     }
 
     public async Task<UpdateProductResult> Handle(UpdateProductRequest request, CancellationToken cancellationToken)
@@ -114,6 +128,16 @@ public class UpdateProductHandler : IRequestHandler<UpdateProductRequest, Update
         entity.WarrantyDays = (request.IsWarrantyApplicable == true) ? request.WarrantyDays : null;
         entity.LowStockThreshold = request.LowStockThreshold;
         entity.IsActive = request.IsActive;
+
+        if (await _businessProfileService.HasCapabilityAsync(TenantCapability.DrugAttributes, cancellationToken))
+        {
+            entity.GenericName = request.GenericName?.Trim();
+            entity.Strength = request.Strength?.Trim();
+            entity.DosageForm = request.DosageForm?.Trim();
+            entity.DrugSchedule = request.DrugSchedule?.Trim();
+            entity.StorageConditions = request.StorageConditions?.Trim();
+            entity.RequiresPrescription = request.RequiresPrescription;
+        }
 
         _repository.Update(entity);
         await _unitOfWork.SaveAsync(cancellationToken);

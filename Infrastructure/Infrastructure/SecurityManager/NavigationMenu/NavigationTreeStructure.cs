@@ -173,6 +173,12 @@ public static class NavigationTreeStructure
                     "IsModule": false
                 },
                 {
+                    "URL": "/Batches/ProductBatchList",
+                    "Name": "Batch & Expiry",
+                    "Icon": "fas fa-boxes-stacked",
+                    "IsModule": false
+                },
+                {
                     "URL": "/DeliveryOrders/DeliveryOrderList",
                     "Name": "Delivery Order",
                     "Icon": "fas fa-truck",
@@ -248,6 +254,34 @@ public static class NavigationTreeStructure
                     "URL": "/MovementReports/MovementReportList",
                     "Name": "Movement Reports",
                     "Icon": "fas fa-arrows-alt-h",
+                    "IsModule": false
+                }
+            ]
+        },
+        {
+            "URL": "#",
+            "Name": "Point of Sale",
+            "Icon": "fas fa-cash-register",
+            "IsModule": true,
+            "Children": [
+                {
+                    "URL": "/Pos/Pos",
+                    "Name": "POS Terminal",
+                    "Icon": "fas fa-cash-register",
+                    "IsModule": false
+                }
+            ]
+        },
+        {
+            "URL": "#",
+            "Name": "Pharmacy",
+            "Icon": "fas fa-prescription-bottle-alt",
+            "IsModule": true,
+            "Children": [
+                {
+                    "URL": "/Prescriptions/PrescriptionList",
+                    "Name": "Prescriptions",
+                    "Icon": "fas fa-prescription",
                     "IsModule": false
                 }
             ]

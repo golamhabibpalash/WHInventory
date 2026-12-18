@@ -3,6 +3,7 @@ using Application.Common.Repositories;
 using Application.Common.Services.TenantManager;
 using Application.Common.Tenancy;
 using Domain.Entities;
+using Domain.Enums;
 using FluentValidation;
 using MediatR;
 using Microsoft.EntityFrameworkCore;
@@ -27,6 +28,9 @@ public class CreateTenantRequest : IRequest<CreateTenantResult>, Application.Com
     public string? AdminLastName { get; init; }
     public string? CreatedById { get; init; }
 
+    /// <summary>The industry vertical the new tenant operates as; drives its capabilities.</summary>
+    public BusinessType BusinessType { get; init; } = BusinessType.GeneralRetail;
+
     /// <summary>
     /// Set by public sign-up when the installation requires confirmed email addresses. An
     /// operator creating a tenant by hand leaves it false - they have vouched for the address.
@@ -48,6 +52,7 @@ public class CreateTenantValidator : AbstractValidator<CreateTenantRequest>
 
         RuleFor(x => x.AdminEmail).NotEmpty().EmailAddress();
         RuleFor(x => x.AdminPassword).NotEmpty().MinimumLength(6);
+        RuleFor(x => x.BusinessType).IsInEnum();
     }
 }
 
@@ -103,6 +108,7 @@ public class CreateTenantHandler : IRequestHandler<CreateTenantRequest, CreateTe
             Name = request.Name!.Trim(),
             Slug = slug,
             IsActive = true,
+            BusinessType = request.BusinessType,
             CreatedById = request.CreatedById,
             CreatedAtUtc = DateTime.UtcNow
         };

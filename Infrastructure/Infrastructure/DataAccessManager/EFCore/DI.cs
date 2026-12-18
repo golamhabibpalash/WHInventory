@@ -132,6 +132,7 @@ public static class DI
                 ""Name""         varchar(255) NULL,
                 ""Slug""         varchar(50)  NOT NULL,
                 ""IsActive""     boolean      NOT NULL DEFAULT TRUE,
+                ""BusinessType"" int          NOT NULL DEFAULT 0,
                 ""IsDeleted""    boolean      NOT NULL DEFAULT FALSE,
                 ""CreatedAtUtc"" timestamp    NULL,
                 ""CreatedById""  varchar(450) NULL,
@@ -276,6 +277,110 @@ public static class DI
 
         if (isPostgres)
         {
+            dataContext.Database.ExecuteSqlRaw(@"
+                ALTER TABLE core.""Tenant"" ADD COLUMN IF NOT EXISTS ""BusinessType"" int NOT NULL DEFAULT 0;
+            ");
+
+            dataContext.Database.ExecuteSqlRaw(@"
+                CREATE TABLE IF NOT EXISTS core.""ProductBatch"" (
+                    ""Id""              varchar(50)   NOT NULL PRIMARY KEY,
+                    ""ProductId""       varchar(50)   NULL,
+                    ""BatchNumber""     varchar(50)   NULL,
+                    ""ExpiryDate""      timestamp     NULL,
+                    ""ManufactureDate"" timestamp     NULL,
+                    ""Notes""           varchar(4000) NULL,
+                    ""TenantId""        varchar(50)   NULL,
+                    ""IsDeleted""       boolean       NOT NULL DEFAULT FALSE,
+                    ""CreatedAtUtc""    timestamp     NULL,
+                    ""CreatedById""     varchar(450)  NULL,
+                    ""UpdatedAtUtc""    timestamp     NULL,
+                    ""UpdatedById""     varchar(450)  NULL
+                );
+                CREATE INDEX IF NOT EXISTS ""IX_ProductBatch_IsDeleted""  ON core.""ProductBatch"" (""IsDeleted"");
+                CREATE INDEX IF NOT EXISTS ""IX_ProductBatch_TenantId""   ON core.""ProductBatch"" (""TenantId"");
+                CREATE INDEX IF NOT EXISTS ""IX_ProductBatch_ProductId""  ON core.""ProductBatch"" (""ProductId"");
+                CREATE INDEX IF NOT EXISTS ""IX_ProductBatch_ExpiryDate"" ON core.""ProductBatch"" (""ExpiryDate"");
+                CREATE INDEX IF NOT EXISTS ""IX_ProductBatch_TenantId_ProductId_BatchNumber""
+                    ON core.""ProductBatch"" (""TenantId"", ""ProductId"", ""BatchNumber"");
+                ALTER TABLE core.""ProductBatch"" DROP CONSTRAINT IF EXISTS ""FK_ProductBatch_Product_ProductId"";
+                ALTER TABLE core.""ProductBatch"" ADD CONSTRAINT ""FK_ProductBatch_Product_ProductId""
+                    FOREIGN KEY (""ProductId"") REFERENCES core.""Product"" (""Id"") ON DELETE RESTRICT;
+            ");
+
+            dataContext.Database.ExecuteSqlRaw(@"
+                ALTER TABLE core.""Product"" ADD COLUMN IF NOT EXISTS ""GenericName""        varchar(255)  NULL;
+                ALTER TABLE core.""Product"" ADD COLUMN IF NOT EXISTS ""Strength""           varchar(100)  NULL;
+                ALTER TABLE core.""Product"" ADD COLUMN IF NOT EXISTS ""DosageForm""         varchar(100)  NULL;
+                ALTER TABLE core.""Product"" ADD COLUMN IF NOT EXISTS ""DrugSchedule""       varchar(100)  NULL;
+                ALTER TABLE core.""Product"" ADD COLUMN IF NOT EXISTS ""StorageConditions""  varchar(4000) NULL;
+                ALTER TABLE core.""Product"" ADD COLUMN IF NOT EXISTS ""RequiresPrescription"" boolean     NOT NULL DEFAULT FALSE;
+            ");
+
+            dataContext.Database.ExecuteSqlRaw(@"
+                ALTER TABLE core.""InventoryTransaction"" ADD COLUMN IF NOT EXISTS ""ProductBatchId"" varchar(50) NULL;
+                CREATE INDEX IF NOT EXISTS ""IX_InventoryTransaction_ProductBatchId""
+                    ON core.""InventoryTransaction"" (""ProductBatchId"");
+                ALTER TABLE core.""InventoryTransaction"" DROP CONSTRAINT IF EXISTS ""FK_InventoryTransaction_ProductBatch_ProductBatchId"";
+                ALTER TABLE core.""InventoryTransaction"" ADD CONSTRAINT ""FK_InventoryTransaction_ProductBatch_ProductBatchId""
+                    FOREIGN KEY (""ProductBatchId"") REFERENCES core.""ProductBatch"" (""Id"") ON DELETE SET NULL;
+            ");
+
+            dataContext.Database.ExecuteSqlRaw(@"
+                CREATE TABLE IF NOT EXISTS core.""Prescription"" (
+                    ""Id""               varchar(50)   NOT NULL PRIMARY KEY,
+                    ""Number""           varchar(50)   NULL,
+                    ""PrescriptionDate"" timestamp     NULL,
+                    ""Status""           int           NOT NULL DEFAULT 0,
+                    ""PatientName""      varchar(255)  NULL,
+                    ""PatientPhone""     varchar(50)   NULL,
+                    ""PatientAge""       int           NULL,
+                    ""DoctorName""       varchar(255)  NULL,
+                    ""DoctorRegNo""      varchar(100)  NULL,
+                    ""CustomerId""       varchar(50)   NULL,
+                    ""Notes""            varchar(4000) NULL,
+                    ""TenantId""         varchar(50)   NULL,
+                    ""IsDeleted""        boolean       NOT NULL DEFAULT FALSE,
+                    ""CreatedAtUtc""     timestamp     NULL,
+                    ""CreatedById""      varchar(450)  NULL,
+                    ""UpdatedAtUtc""     timestamp     NULL,
+                    ""UpdatedById""      varchar(450)  NULL
+                );
+                CREATE INDEX IF NOT EXISTS ""IX_Prescription_IsDeleted""  ON core.""Prescription"" (""IsDeleted"");
+                CREATE INDEX IF NOT EXISTS ""IX_Prescription_TenantId""   ON core.""Prescription"" (""TenantId"");
+                CREATE INDEX IF NOT EXISTS ""IX_Prescription_Number""     ON core.""Prescription"" (""Number"");
+                CREATE INDEX IF NOT EXISTS ""IX_Prescription_CustomerId"" ON core.""Prescription"" (""CustomerId"");
+                CREATE INDEX IF NOT EXISTS ""IX_Prescription_Status""     ON core.""Prescription"" (""Status"");
+            ");
+
+            dataContext.Database.ExecuteSqlRaw(@"
+                CREATE TABLE IF NOT EXISTS core.""PrescriptionItem"" (
+                    ""Id""             varchar(50)   NOT NULL PRIMARY KEY,
+                    ""PrescriptionId"" varchar(50)   NULL,
+                    ""ProductId""      varchar(50)   NULL,
+                    ""Dosage""         varchar(100)  NULL,
+                    ""Quantity""       float8        NULL,
+                    ""Instructions""   varchar(4000) NULL,
+                    ""TenantId""       varchar(50)   NULL,
+                    ""IsDeleted""      boolean       NOT NULL DEFAULT FALSE,
+                    ""CreatedAtUtc""   timestamp     NULL,
+                    ""CreatedById""    varchar(450)  NULL,
+                    ""UpdatedAtUtc""   timestamp     NULL,
+                    ""UpdatedById""    varchar(450)  NULL
+                );
+                CREATE INDEX IF NOT EXISTS ""IX_PrescriptionItem_IsDeleted""      ON core.""PrescriptionItem"" (""IsDeleted"");
+                CREATE INDEX IF NOT EXISTS ""IX_PrescriptionItem_TenantId""       ON core.""PrescriptionItem"" (""TenantId"");
+                CREATE INDEX IF NOT EXISTS ""IX_PrescriptionItem_PrescriptionId"" ON core.""PrescriptionItem"" (""PrescriptionId"");
+                CREATE INDEX IF NOT EXISTS ""IX_PrescriptionItem_ProductId""      ON core.""PrescriptionItem"" (""ProductId"");
+                ALTER TABLE core.""PrescriptionItem"" DROP CONSTRAINT IF EXISTS ""FK_PrescriptionItem_Prescription_PrescriptionId"";
+                ALTER TABLE core.""PrescriptionItem"" ADD CONSTRAINT ""FK_PrescriptionItem_Prescription_PrescriptionId""
+                    FOREIGN KEY (""PrescriptionId"") REFERENCES core.""Prescription"" (""Id"") ON DELETE CASCADE;
+            ");
+
+            dataContext.Database.ExecuteSqlRaw(@"
+                ALTER TABLE core.""SalesOrder"" ADD COLUMN IF NOT EXISTS ""PrescriptionId"" varchar(50) NULL;
+                CREATE INDEX IF NOT EXISTS ""IX_SalesOrder_PrescriptionId"" ON core.""SalesOrder"" (""PrescriptionId"");
+            ");
+
             dataContext.Database.ExecuteSqlRaw(@"
                 ALTER TABLE core.""Company"" ADD COLUMN IF NOT EXISTS ""LogoName"" varchar(500) NULL;
             ");
@@ -704,6 +809,125 @@ public static class DI
         }
         else
         {
+            dataContext.Database.ExecuteSqlRaw(@"
+                IF NOT EXISTS (SELECT 1 FROM INFORMATION_SCHEMA.COLUMNS WHERE TABLE_NAME = 'Tenant' AND COLUMN_NAME = 'BusinessType')
+                BEGIN
+                    ALTER TABLE [Tenant] ADD [BusinessType] int NOT NULL DEFAULT 0;
+                END
+            ");
+
+            dataContext.Database.ExecuteSqlRaw(@"
+                IF NOT EXISTS (SELECT 1 FROM INFORMATION_SCHEMA.TABLES WHERE TABLE_NAME = 'ProductBatch')
+                BEGIN
+                    CREATE TABLE [ProductBatch] (
+                        [Id]              nvarchar(50)   NOT NULL PRIMARY KEY,
+                        [ProductId]       nvarchar(50)   NULL,
+                        [BatchNumber]     nvarchar(50)   NULL,
+                        [ExpiryDate]      datetime2      NULL,
+                        [ManufactureDate] datetime2      NULL,
+                        [Notes]           nvarchar(4000) NULL,
+                        [TenantId]        nvarchar(50)   NULL,
+                        [IsDeleted]       bit            NOT NULL DEFAULT 0,
+                        [CreatedAtUtc]    datetime2      NULL,
+                        [CreatedById]     nvarchar(450)  NULL,
+                        [UpdatedAtUtc]    datetime2      NULL,
+                        [UpdatedById]     nvarchar(450)  NULL
+                    );
+                    CREATE INDEX [IX_ProductBatch_IsDeleted]  ON [ProductBatch] ([IsDeleted]);
+                    CREATE INDEX [IX_ProductBatch_TenantId]   ON [ProductBatch] ([TenantId]);
+                    CREATE INDEX [IX_ProductBatch_ProductId]  ON [ProductBatch] ([ProductId]);
+                    CREATE INDEX [IX_ProductBatch_ExpiryDate] ON [ProductBatch] ([ExpiryDate]);
+                    ALTER TABLE [ProductBatch] ADD CONSTRAINT [FK_ProductBatch_Product_ProductId]
+                        FOREIGN KEY ([ProductId]) REFERENCES [Product] ([Id]);
+                END
+            ");
+
+            dataContext.Database.ExecuteSqlRaw(@"
+                IF NOT EXISTS (SELECT 1 FROM INFORMATION_SCHEMA.COLUMNS WHERE TABLE_NAME = 'Product' AND COLUMN_NAME = 'GenericName')
+                BEGIN
+                    ALTER TABLE [Product] ADD [GenericName] nvarchar(255) NULL;
+                    ALTER TABLE [Product] ADD [Strength] nvarchar(100) NULL;
+                    ALTER TABLE [Product] ADD [DosageForm] nvarchar(100) NULL;
+                    ALTER TABLE [Product] ADD [DrugSchedule] nvarchar(100) NULL;
+                    ALTER TABLE [Product] ADD [StorageConditions] nvarchar(4000) NULL;
+                    ALTER TABLE [Product] ADD [RequiresPrescription] bit NOT NULL DEFAULT 0;
+                END
+            ");
+
+            dataContext.Database.ExecuteSqlRaw(@"
+                IF NOT EXISTS (SELECT 1 FROM INFORMATION_SCHEMA.COLUMNS WHERE TABLE_NAME = 'InventoryTransaction' AND COLUMN_NAME = 'ProductBatchId')
+                BEGIN
+                    ALTER TABLE [InventoryTransaction] ADD [ProductBatchId] nvarchar(50) NULL;
+                    CREATE INDEX [IX_InventoryTransaction_ProductBatchId] ON [InventoryTransaction] ([ProductBatchId]);
+                    ALTER TABLE [InventoryTransaction] ADD CONSTRAINT [FK_InventoryTransaction_ProductBatch_ProductBatchId]
+                        FOREIGN KEY ([ProductBatchId]) REFERENCES [ProductBatch] ([Id]) ON DELETE SET NULL;
+                END
+            ");
+
+            dataContext.Database.ExecuteSqlRaw(@"
+                IF NOT EXISTS (SELECT 1 FROM INFORMATION_SCHEMA.TABLES WHERE TABLE_NAME = 'Prescription')
+                BEGIN
+                    CREATE TABLE [Prescription] (
+                        [Id]               nvarchar(50)   NOT NULL PRIMARY KEY,
+                        [Number]           nvarchar(50)   NULL,
+                        [PrescriptionDate] datetime2      NULL,
+                        [Status]           int            NOT NULL DEFAULT 0,
+                        [PatientName]      nvarchar(255)  NULL,
+                        [PatientPhone]     nvarchar(50)   NULL,
+                        [PatientAge]       int            NULL,
+                        [DoctorName]       nvarchar(255)  NULL,
+                        [DoctorRegNo]      nvarchar(100)  NULL,
+                        [CustomerId]       nvarchar(50)   NULL,
+                        [Notes]            nvarchar(4000) NULL,
+                        [TenantId]         nvarchar(50)   NULL,
+                        [IsDeleted]        bit            NOT NULL DEFAULT 0,
+                        [CreatedAtUtc]     datetime2      NULL,
+                        [CreatedById]      nvarchar(450)  NULL,
+                        [UpdatedAtUtc]     datetime2      NULL,
+                        [UpdatedById]      nvarchar(450)  NULL
+                    );
+                    CREATE INDEX [IX_Prescription_IsDeleted]  ON [Prescription] ([IsDeleted]);
+                    CREATE INDEX [IX_Prescription_TenantId]   ON [Prescription] ([TenantId]);
+                    CREATE INDEX [IX_Prescription_Number]     ON [Prescription] ([Number]);
+                    CREATE INDEX [IX_Prescription_CustomerId] ON [Prescription] ([CustomerId]);
+                    CREATE INDEX [IX_Prescription_Status]     ON [Prescription] ([Status]);
+                END
+            ");
+
+            dataContext.Database.ExecuteSqlRaw(@"
+                IF NOT EXISTS (SELECT 1 FROM INFORMATION_SCHEMA.TABLES WHERE TABLE_NAME = 'PrescriptionItem')
+                BEGIN
+                    CREATE TABLE [PrescriptionItem] (
+                        [Id]             nvarchar(50)   NOT NULL PRIMARY KEY,
+                        [PrescriptionId] nvarchar(50)   NULL,
+                        [ProductId]      nvarchar(50)   NULL,
+                        [Dosage]         nvarchar(100)  NULL,
+                        [Quantity]       float          NULL,
+                        [Instructions]   nvarchar(4000) NULL,
+                        [TenantId]       nvarchar(50)   NULL,
+                        [IsDeleted]      bit            NOT NULL DEFAULT 0,
+                        [CreatedAtUtc]   datetime2      NULL,
+                        [CreatedById]    nvarchar(450)  NULL,
+                        [UpdatedAtUtc]   datetime2      NULL,
+                        [UpdatedById]    nvarchar(450)  NULL
+                    );
+                    CREATE INDEX [IX_PrescriptionItem_IsDeleted]      ON [PrescriptionItem] ([IsDeleted]);
+                    CREATE INDEX [IX_PrescriptionItem_TenantId]       ON [PrescriptionItem] ([TenantId]);
+                    CREATE INDEX [IX_PrescriptionItem_PrescriptionId] ON [PrescriptionItem] ([PrescriptionId]);
+                    CREATE INDEX [IX_PrescriptionItem_ProductId]      ON [PrescriptionItem] ([ProductId]);
+                    ALTER TABLE [PrescriptionItem] ADD CONSTRAINT [FK_PrescriptionItem_Prescription_PrescriptionId]
+                        FOREIGN KEY ([PrescriptionId]) REFERENCES [Prescription] ([Id]) ON DELETE CASCADE;
+                END
+            ");
+
+            dataContext.Database.ExecuteSqlRaw(@"
+                IF NOT EXISTS (SELECT 1 FROM INFORMATION_SCHEMA.COLUMNS WHERE TABLE_NAME = 'SalesOrder' AND COLUMN_NAME = 'PrescriptionId')
+                BEGIN
+                    ALTER TABLE [SalesOrder] ADD [PrescriptionId] nvarchar(50) NULL;
+                    CREATE INDEX [IX_SalesOrder_PrescriptionId] ON [SalesOrder] ([PrescriptionId]);
+                END
+            ");
+
             dataContext.Database.ExecuteSqlRaw(@"
                 IF NOT EXISTS (SELECT 1 FROM INFORMATION_SCHEMA.COLUMNS WHERE TABLE_NAME = 'Company' AND COLUMN_NAME = 'LogoName')
                 BEGIN

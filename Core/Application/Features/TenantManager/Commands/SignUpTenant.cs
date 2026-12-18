@@ -1,4 +1,5 @@
 using Application.Common.Services.TenantManager;
+using Domain.Enums;
 using FluentValidation;
 using MediatR;
 
@@ -23,6 +24,7 @@ public class SignUpTenantRequest : IRequest<SignUpTenantResult>, Application.Com
     public string? ConfirmPassword { get; init; }
     public string? FirstName { get; init; }
     public string? LastName { get; init; }
+    public BusinessType BusinessType { get; init; } = BusinessType.GeneralRetail;
 }
 
 public class SignUpTenantValidator : AbstractValidator<SignUpTenantRequest>
@@ -46,6 +48,7 @@ public class SignUpTenantValidator : AbstractValidator<SignUpTenantRequest>
 
         RuleFor(x => x.FirstName).NotEmpty();
         RuleFor(x => x.LastName).NotEmpty();
+        RuleFor(x => x.BusinessType).IsInEnum();
     }
 }
 
@@ -83,6 +86,7 @@ public class SignUpTenantHandler : IRequestHandler<SignUpTenantRequest, SignUpTe
             AdminPassword = request.Password,
             AdminFirstName = request.FirstName,
             AdminLastName = request.LastName,
+            BusinessType = request.BusinessType,
             RequireEmailConfirmation = requireConfirmation
         }, cancellationToken);
 

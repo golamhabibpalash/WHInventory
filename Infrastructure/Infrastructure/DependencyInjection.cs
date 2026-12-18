@@ -1,3 +1,4 @@
+using Infrastructure.BusinessProfileManager;
 using Infrastructure.DataAccessManager.EFCore;
 using Infrastructure.EmailManager;
 using Infrastructure.FileDocumentManager;
@@ -38,6 +39,9 @@ public static class DependencyInjection
 
         //>>> Subscription & Billing Manager
         services.RegisterSubscriptionManager(configuration);
+
+        //>>> Business Profile Manager (business-type → capability resolution)
+        services.RegisterBusinessProfileManager(configuration);
 
         //>>> Demo Seed Manager
         services.RegisterDemoSeedManager(configuration);

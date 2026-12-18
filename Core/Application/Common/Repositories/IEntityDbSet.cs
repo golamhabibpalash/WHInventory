@@ -26,11 +26,14 @@ public interface IEntityDbSet
     DbSet<ProductGroup> ProductGroup { get; set; }
     DbSet<Brand> Brand { get; set; }
     DbSet<Product> Product { get; set; }
+    DbSet<ProductBatch> ProductBatch { get; set; }
     DbSet<CustomerContact> CustomerContact { get; set; }
     DbSet<VendorContact> VendorContact { get; set; }
     DbSet<Tax> Tax { get; set; }
     DbSet<SalesOrder> SalesOrder { get; set; }
     DbSet<SalesOrderItem> SalesOrderItem { get; set; }
+    DbSet<Prescription> Prescription { get; set; }
+    DbSet<PrescriptionItem> PrescriptionItem { get; set; }
     DbSet<PurchaseOrder> PurchaseOrder { get; set; }
     DbSet<PurchaseOrderItem> PurchaseOrderItem { get; set; }
     DbSet<InventoryTransaction> InventoryTransaction { get; set; }

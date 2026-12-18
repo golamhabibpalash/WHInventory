@@ -14,6 +14,7 @@ public class GoodsReceiveUpdateInvenTransRequest : IRequest<GoodsReceiveUpdateIn
     public string? Id { get; init; }
     public string? WarehouseId { get; init; }
     public string? ProductId { get; init; }
+    public string? ProductBatchId { get; init; }
     public double? Movement { get; init; }
     public string? UpdatedById { get; init; }
 
@@ -50,7 +51,8 @@ public class GoodsReceiveUpdateInvenTransHandler : IRequestHandler<GoodsReceiveU
             request.ProductId,
             request.Movement,
             request.UpdatedById,
-            cancellationToken);
+            cancellationToken,
+            request.ProductBatchId);
 
         return new GoodsReceiveUpdateInvenTransResult
         {

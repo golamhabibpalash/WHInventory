@@ -41,4 +41,17 @@ public class Product : BaseEntity
     /// on new purchase/sales orders and are left out of low-stock counts.
     /// </summary>
     public bool IsActive { get; set; } = true;
+
+    // Drug-specific attributes. Populated only for tenants whose business type unlocks the
+    // DrugAttributes capability (pharmacies); null for everyone else.
+    public string? GenericName { get; set; }
+    public string? Strength { get; set; }
+    public string? DosageForm { get; set; }
+
+    /// <summary>Controlled-substance schedule / class (free text, e.g. "Schedule H", "OTC").</summary>
+    public string? DrugSchedule { get; set; }
+    public string? StorageConditions { get; set; }
+
+    /// <summary>When true, a sale of this product requires a linked prescription (pharmacy tenants).</summary>
+    public bool RequiresPrescription { get; set; } = false;
 }

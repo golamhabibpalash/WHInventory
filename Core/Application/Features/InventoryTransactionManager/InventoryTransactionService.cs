@@ -37,7 +37,7 @@ public partial class InventoryTransactionService
         _purchaseOrderService = purchaseOrderService;
     }
 
-    public double GetStock(string? warehouseId, string? productId, string? currentId = null)
+    public double GetStock(string? warehouseId, string? productId, string? currentId = null, string? productBatchId = null)
     {
         var baseQuery = _queryContext.InventoryTransaction
             .ApplyIsDeletedFilter(false)
@@ -49,8 +49,17 @@ public partial class InventoryTransactionService
         if (currentId != null)
             baseQuery = baseQuery.Where(x => x.Id != currentId);
 
+        if (productBatchId != null)
+            baseQuery = baseQuery.Where(x => x.ProductBatchId == productBatchId);
+
         var result = baseQuery.Sum(x => x.Stock ?? 0.0);
         return result;
+    }
+
+    /// <summary>On-hand quantity of one batch of a product in a warehouse (confirmed movements only).</summary>
+    public double GetBatchStock(string? warehouseId, string? productId, string? productBatchId)
+    {
+        return GetStock(warehouseId, productId, null, productBatchId);
     }
 
     public void ValidateOutMovementStock(string? warehouseId, string? productId, double? movement, string? excludeId = null)

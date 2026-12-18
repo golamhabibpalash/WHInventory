@@ -15,6 +15,8 @@ public record GetTenantListDto
     public string? Name { get; init; }
     public string? Slug { get; init; }
     public bool IsActive { get; init; }
+    public Domain.Enums.BusinessType BusinessType { get; init; }
+    public string? BusinessTypeText { get; init; }
     public int UserCount { get; init; }
 
     // Usage across the tenant's own data (read in root scope). Warehouses exclude the six system ones.
@@ -73,6 +75,7 @@ public class GetTenantListHandler : IRequestHandler<GetTenantListRequest, GetTen
                 x.Name,
                 x.Slug,
                 x.IsActive,
+                x.BusinessType,
                 x.CreatedAtUtc
             })
             .ToListAsync(cancellationToken);
@@ -101,6 +104,8 @@ public class GetTenantListHandler : IRequestHandler<GetTenantListRequest, GetTen
                     Name = x.Name,
                     Slug = x.Slug,
                     IsActive = x.IsActive,
+                    BusinessType = x.BusinessType,
+                    BusinessTypeText = x.BusinessType.ToFriendlyName(),
                     UserCount = userCounts.GetValueOrDefault(x.Id, 0),
                     ProductCount = usage.Products.GetValueOrDefault(x.Id, 0),
                     WarehouseCount = usage.Warehouses.GetValueOrDefault(x.Id, 0),

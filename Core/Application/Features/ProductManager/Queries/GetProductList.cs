@@ -29,6 +29,12 @@ public record GetProductListDto
     public int? WarrantyDays { get; init; }
     public double? LowStockThreshold { get; init; }
     public bool IsActive { get; init; }
+    public string? GenericName { get; init; }
+    public string? Strength { get; init; }
+    public string? DosageForm { get; init; }
+    public string? DrugSchedule { get; init; }
+    public string? StorageConditions { get; init; }
+    public bool RequiresPrescription { get; init; }
     public DateTime? CreatedAtUtc { get; init; }
 }
 

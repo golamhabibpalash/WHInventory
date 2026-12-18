@@ -14,6 +14,9 @@ public class SalesOrder : BaseEntity
     public string? TaxId { get; set; }
     public Tax? Tax { get; set; }
 
+    /// <summary>Optional prescription this sale was dispensed against (pharmacy tenants).</summary>
+    public string? PrescriptionId { get; set; }
+
     /// <summary>Gross subtotal before commission discount: sum of <c>UnitPrice * Quantity</c>.</summary>
     public double? SubTotalAmount { get; set; }
 

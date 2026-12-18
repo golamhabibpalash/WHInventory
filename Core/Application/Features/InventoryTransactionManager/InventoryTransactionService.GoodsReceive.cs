@@ -76,7 +76,8 @@ public partial class InventoryTransactionService
         string? productId,
         double? movement,
         string? createdById,
-        CancellationToken cancellationToken = default
+        CancellationToken cancellationToken = default,
+        string? productBatchId = null
         )
     {
         var parent = await _queryContext
@@ -104,6 +105,7 @@ public partial class InventoryTransactionService
 
         child.WarehouseId = warehouseId;
         child.ProductId = productId;
+        child.ProductBatchId = string.IsNullOrWhiteSpace(productBatchId) ? null : productBatchId;
         child.Movement = movement;
 
         CalculateInvenTrans(child);
@@ -122,7 +124,8 @@ public partial class InventoryTransactionService
         string? productId,
         double? movement,
         string? updatedById,
-        CancellationToken cancellationToken = default
+        CancellationToken cancellationToken = default,
+        string? productBatchId = null
         )
     {
         var child = await _inventoryTransactionRepository.GetAsync(id ?? string.Empty, cancellationToken);
@@ -138,6 +141,7 @@ public partial class InventoryTransactionService
 
         child.WarehouseId = warehouseId;
         child.ProductId = productId;
+        child.ProductBatchId = string.IsNullOrWhiteSpace(productBatchId) ? null : productBatchId;
         child.Movement = movement;
 
         CalculateInvenTrans(child);

@@ -1,3 +1,4 @@
+using Application.Common.Services.BusinessProfile;
 using Application.Common.Services.SubscriptionManager;
 using ASPNET.BackEnd.Common.Models;
 using FluentValidation;
@@ -19,6 +20,7 @@ public class CustomExceptionHandler : IExceptionHandler
                 { typeof(ValidationException), HandleValidationException },
                 { typeof(DbUpdateException), HandleDbUpdateException },
                 { typeof(SubscriptionInactiveException), HandleSubscriptionInactiveException },
+                { typeof(CapabilityNotEnabledException), HandleCapabilityNotEnabledException },
                 { typeof(Exception), HandleException },
             };
     }
@@ -69,6 +71,20 @@ public class CustomExceptionHandler : IExceptionHandler
         };
 
         httpContext.Response.StatusCode = StatusCodes.Status402PaymentRequired;
+        httpContext.Response.ContentType = "application/json";
+        await httpContext.Response.WriteAsJsonAsync(result);
+    }
+
+    private async Task HandleCapabilityNotEnabledException(HttpContext httpContext, Exception ex)
+    {
+        var result = new ApiErrorResult
+        {
+            Code = StatusCodes.Status403Forbidden,
+            Message = ex.Message,
+            Error = null
+        };
+
+        httpContext.Response.StatusCode = StatusCodes.Status403Forbidden;
         httpContext.Response.ContentType = "application/json";
         await httpContext.Response.WriteAsJsonAsync(result);
     }

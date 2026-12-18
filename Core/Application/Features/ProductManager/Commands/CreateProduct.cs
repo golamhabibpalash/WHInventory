@@ -1,9 +1,11 @@
 using Application.Common.CQS.Queries;
 using Application.Common.Extensions;
 using Application.Common.Repositories;
+using Application.Common.Services.BusinessProfile;
 using Application.Common.Services.SubscriptionManager;
 using Application.Features.NumberSequenceManager;
 using Domain.Entities;
+using Domain.Enums;
 using FluentValidation;
 using MediatR;
 using Microsoft.EntityFrameworkCore;
@@ -33,6 +35,15 @@ public class CreateProductRequest : IRequest<CreateProductResult>
     public int? WarrantyDays { get; init; }
     public double? LowStockThreshold { get; init; }
     public bool IsActive { get; init; } = true;
+
+    // Drug-specific attributes; persisted only when the tenant has the DrugAttributes capability.
+    public string? GenericName { get; init; }
+    public string? Strength { get; init; }
+    public string? DosageForm { get; init; }
+    public string? DrugSchedule { get; init; }
+    public string? StorageConditions { get; init; }
+    public bool RequiresPrescription { get; init; } = false;
+
     public string? CreatedById { get; init; }
 }
 
@@ -68,13 +79,15 @@ public class CreateProductHandler : IRequestHandler<CreateProductRequest, Create
     private readonly NumberSequenceService _numberSequenceService;
     private readonly IQueryContext _queryContext;
     private readonly ISubscriptionQuotaService _quotaService;
+    private readonly IBusinessProfileService _businessProfileService;
 
     public CreateProductHandler(
         ICommandRepository<Product> repository,
         IUnitOfWork unitOfWork,
         NumberSequenceService numberSequenceService,
         IQueryContext queryContext,
-        ISubscriptionQuotaService quotaService
+        ISubscriptionQuotaService quotaService,
+        IBusinessProfileService businessProfileService
         )
     {
         _repository = repository;
@@ -82,6 +95,7 @@ public class CreateProductHandler : IRequestHandler<CreateProductRequest, Create
         _numberSequenceService = numberSequenceService;
         _queryContext = queryContext;
         _quotaService = quotaService;
+        _businessProfileService = businessProfileService;
     }
 
     public async Task<CreateProductResult> Handle(CreateProductRequest request, CancellationToken cancellationToken = default)
@@ -117,6 +131,18 @@ public class CreateProductHandler : IRequestHandler<CreateProductRequest, Create
         entity.WarrantyDays = (request.IsWarrantyApplicable == true) ? request.WarrantyDays : null;
         entity.LowStockThreshold = request.LowStockThreshold;
         entity.IsActive = request.IsActive;
+
+        // Drug fields are only meaningful for tenants whose business type unlocks them; otherwise
+        // they are left null so a non-pharmacy tenant cannot populate pharmacy-only data.
+        if (await _businessProfileService.HasCapabilityAsync(TenantCapability.DrugAttributes, cancellationToken))
+        {
+            entity.GenericName = request.GenericName?.Trim();
+            entity.Strength = request.Strength?.Trim();
+            entity.DosageForm = request.DosageForm?.Trim();
+            entity.DrugSchedule = request.DrugSchedule?.Trim();
+            entity.StorageConditions = request.StorageConditions?.Trim();
+            entity.RequiresPrescription = request.RequiresPrescription;
+        }
 
         await _repository.CreateAsync(entity, cancellationToken);
         await _unitOfWork.SaveAsync(cancellationToken);

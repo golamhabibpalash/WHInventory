@@ -28,6 +28,12 @@ public class ProductConfiguration : BaseEntityConfiguration<Product>
         builder.Property(x => x.WarrantyDays).IsRequired(false);
         builder.Property(x => x.LowStockThreshold).IsRequired(false);
         builder.Property(x => x.IsActive).IsRequired();
+        builder.Property(x => x.GenericName).HasMaxLength(NameConsts.MaxLength).IsRequired(false);
+        builder.Property(x => x.Strength).HasMaxLength(100).IsRequired(false);
+        builder.Property(x => x.DosageForm).HasMaxLength(100).IsRequired(false);
+        builder.Property(x => x.DrugSchedule).HasMaxLength(100).IsRequired(false);
+        builder.Property(x => x.StorageConditions).HasMaxLength(DescriptionConsts.MaxLength).IsRequired(false);
+        builder.Property(x => x.RequiresPrescription).HasDefaultValue(false).IsRequired();
 
         builder.HasOne(x => x.Brand).WithMany().HasForeignKey(x => x.BrandId).OnDelete(DeleteBehavior.SetNull);
 
