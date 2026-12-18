@@ -30,6 +30,14 @@ const App = {
             lowStockThreshold: null,
             isActive: true,
             barcode: '',
+            // Drug attributes (shown only when the tenant's business type unlocks them)
+            drugAttributesEnabled: false,
+            genericName: '',
+            strength: '',
+            dosageForm: '',
+            drugSchedule: '',
+            storageConditions: '',
+            requiresPrescription: false,
             showBarcodePreview: false,
             imageName: '',
             imagePreviewUrl: '',
@@ -225,6 +233,12 @@ const App = {
             state.lowStockThreshold = null;
             state.isActive = true;
             state.barcode = '';
+            state.genericName = '';
+            state.strength = '';
+            state.dosageForm = '';
+            state.drugSchedule = '';
+            state.storageConditions = '';
+            state.requiresPrescription = false;
             state.showBarcodePreview = false;
             state.imageName = '';
             state.imagePreviewUrl = '';
@@ -258,7 +272,9 @@ const App = {
             createMainData: async (name, unitPrice, minSellingPrice, maxSellingPrice, lowStockThreshold, isActive, physical, isWarrantyApplicable, warrantyDays, description, productGroupId, unitMeasureId, brandId, imageName, barcode, createdById) => {
                 try {
                     const response = await AxiosManager.post('/Product/CreateProduct', {
-                        name, unitPrice, minSellingPrice, maxSellingPrice, lowStockThreshold, isActive, physical, isWarrantyApplicable, warrantyDays, description, productGroupId, unitMeasureId, brandId, imageName, barcode, createdById
+                        name, unitPrice, minSellingPrice, maxSellingPrice, lowStockThreshold, isActive, physical, isWarrantyApplicable, warrantyDays, description, productGroupId, unitMeasureId, brandId, imageName, barcode, createdById,
+                        genericName: state.genericName, strength: state.strength, dosageForm: state.dosageForm,
+                        drugSchedule: state.drugSchedule, storageConditions: state.storageConditions, requiresPrescription: state.requiresPrescription
                     });
                     return response;
                 } catch (error) {
@@ -268,7 +284,9 @@ const App = {
             updateMainData: async (id, name, unitPrice, minSellingPrice, maxSellingPrice, lowStockThreshold, isActive, physical, isWarrantyApplicable, warrantyDays, description, productGroupId, unitMeasureId, brandId, imageName, barcode, updatedById) => {
                 try {
                     const response = await AxiosManager.post('/Product/UpdateProduct', {
-                        id, name, unitPrice, minSellingPrice, maxSellingPrice, lowStockThreshold, isActive, physical, isWarrantyApplicable, warrantyDays, description, productGroupId, unitMeasureId, brandId, imageName, barcode, updatedById
+                        id, name, unitPrice, minSellingPrice, maxSellingPrice, lowStockThreshold, isActive, physical, isWarrantyApplicable, warrantyDays, description, productGroupId, unitMeasureId, brandId, imageName, barcode, updatedById,
+                        genericName: state.genericName, strength: state.strength, dosageForm: state.dosageForm,
+                        drugSchedule: state.drugSchedule, storageConditions: state.storageConditions, requiresPrescription: state.requiresPrescription
                     });
                     return response;
                 } catch (error) {
@@ -484,6 +502,12 @@ const App = {
                 state.lowStockThreshold = record.lowStockThreshold ?? null;
                 state.isActive = record.isActive ?? true;
                 state.barcode = record.barcode ?? '';
+                state.genericName = record.genericName ?? '';
+                state.strength = record.strength ?? '';
+                state.dosageForm = record.dosageForm ?? '';
+                state.drugSchedule = record.drugSchedule ?? '';
+                state.storageConditions = record.storageConditions ?? '';
+                state.requiresPrescription = record.requiresPrescription ?? false;
                 state.imageName = record.imageName ?? '';
                 await Promise.all([
                     methods.loadImagePreview(state.imageName),
@@ -1301,6 +1325,8 @@ const App = {
                 await SecurityManager.authorizePage(['Products']);
                 await SecurityManager.validateToken();
 
+                state.drugAttributesEnabled = await BusinessProfileManager.hasCapability('DrugAttributes');
+
                 await Promise.all([
                     methods.populateMainData(),
                     methods.populateProductGroupListLookupData(),
@@ -1505,6 +1531,12 @@ const App = {
                                 state.lowStockThreshold = selectedRecord.lowStockThreshold ?? null;
                                 state.isActive = selectedRecord.isActive ?? true;
                                 state.barcode = selectedRecord.barcode ?? '';
+                                state.genericName = selectedRecord.genericName ?? '';
+                                state.strength = selectedRecord.strength ?? '';
+                                state.dosageForm = selectedRecord.dosageForm ?? '';
+                                state.drugSchedule = selectedRecord.drugSchedule ?? '';
+                                state.storageConditions = selectedRecord.storageConditions ?? '';
+                                state.requiresPrescription = selectedRecord.requiresPrescription ?? false;
                                 state.imageName = selectedRecord.imageName ?? '';
                                 await methods.loadImagePreview(state.imageName);
                                 mainModal.obj.show();

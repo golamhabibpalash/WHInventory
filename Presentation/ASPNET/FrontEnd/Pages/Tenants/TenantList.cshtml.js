@@ -8,6 +8,14 @@ const App = {
             name: '',
             slug: '',
             isActive: true,
+            businessType: 0,
+            businessTypes: [
+                { value: 0, text: 'General Retail' },
+                { value: 1, text: 'Pharmacy' },
+                { value: 2, text: 'Grocery / Supermarket' },
+                { value: 3, text: 'Electronics' },
+                { value: 4, text: 'Other' }
+            ],
             adminEmail: '',
             adminPassword: '',
             adminFirstName: '',
@@ -47,6 +55,7 @@ const App = {
             state.name = '';
             state.slug = '';
             state.isActive = true;
+            state.businessType = 0;
             state.adminEmail = '';
             state.adminPassword = '';
             state.adminFirstName = '';
@@ -184,6 +193,7 @@ const App = {
                             ? await services.createMainData({
                                 name: state.name,
                                 slug: state.slug,
+                                businessType: state.businessType,
                                 adminEmail: state.adminEmail,
                                 adminPassword: state.adminPassword,
                                 adminFirstName: state.adminFirstName,
@@ -195,6 +205,7 @@ const App = {
                                 name: state.name,
                                 slug: state.slug,
                                 isActive: state.isActive,
+                                businessType: state.businessType,
                                 updatedById: userId
                             });
 
@@ -280,6 +291,7 @@ const App = {
                         { field: 'id', isPrimaryKey: true, headerText: 'Id', visible: false },
                         { field: 'name', headerText: 'Organisation', width: 220, minWidth: 200 },
                         { field: 'slug', headerText: 'Address', width: 160, minWidth: 140 },
+                        { field: 'businessTypeText', headerText: 'Business Type', width: 150, minWidth: 130 },
                         { field: 'userCount', headerText: 'Users', width: 100, textAlign: 'Right' },
                         { field: 'productCount', headerText: 'Products', width: 110, textAlign: 'Right' },
                         { field: 'warehouseCount', headerText: 'Warehouses', width: 120, textAlign: 'Right' },
@@ -309,7 +321,7 @@ const App = {
                     ],
                     dataBound: function () {
                         mainGrid.obj.toolbarModule.enableItems(['EditCustom', 'DeleteCustom', 'DetailsCustom'], false);
-                        mainGrid.obj.autoFitColumns(['name', 'slug', 'userCount', 'productCount', 'warehouseCount', 'salesOrderCount', 'purchaseOrderCount', 'planName', 'subscriptionStatusText', 'isActive', 'createdAtUtc']);
+                        mainGrid.obj.autoFitColumns(['name', 'slug', 'businessTypeText', 'userCount', 'productCount', 'warehouseCount', 'salesOrderCount', 'purchaseOrderCount', 'planName', 'subscriptionStatusText', 'isActive', 'createdAtUtc']);
                     },
                     rowSelected: () => {
                         mainGrid.obj.toolbarModule.enableItems(['EditCustom', 'DeleteCustom', 'DetailsCustom'],
@@ -345,6 +357,7 @@ const App = {
                             state.name = selected.name ?? '';
                             state.slug = selected.slug ?? '';
                             state.isActive = selected.isActive ?? true;
+                            state.businessType = selected.businessType ?? 0;
                             mainModal.obj.show();
                         }
 

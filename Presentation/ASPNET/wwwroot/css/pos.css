@@ -1,0 +1,60 @@
+.pos-products {
+    max-height: 70vh;
+    overflow-y: auto;
+}
+
+.pos-product-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
+    gap: .5rem;
+}
+
+.pos-product-card {
+    position: relative;
+    text-align: left;
+    border: 1px solid #dee2e6;
+    border-radius: .25rem;
+    background: #fff;
+    padding: .5rem .625rem;
+    cursor: pointer;
+    transition: border-color .15s ease, box-shadow .15s ease;
+}
+
+.pos-product-card:hover {
+    border-color: #1b84ff;
+    box-shadow: 0 0 0 1px #1b84ff;
+}
+
+.pos-product-name {
+    font-weight: 600;
+    font-size: .875rem;
+    line-height: 1.2;
+}
+
+.pos-product-meta {
+    color: #6c757d;
+    font-size: .75rem;
+}
+
+.pos-product-price {
+    margin-top: .25rem;
+    color: #1b84ff;
+    font-weight: 600;
+}
+
+.pos-rx-badge {
+    position: absolute;
+    top: .375rem;
+    right: .375rem;
+    font-size: .625rem;
+}
+
+.pos-total {
+    font-size: 1.25rem;
+    font-weight: 700;
+}
+
+.pos-change {
+    font-weight: 600;
+    color: #1b84ff;
+}

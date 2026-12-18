@@ -166,6 +166,42 @@
                                                 </div>
                                             </div>
                                         </div>
+
+                                        <template v-if="state.drugAttributesEnabled">
+                                            <hr>
+                                            <h6 class="fw-bold"><i class="fas fa-pills me-2 text-primary"></i>Drug Information</h6>
+                                            <div class="row mb-2">
+                                                <div class="col-md-6">
+                                                    <label for="GenericName">Generic Name</label>
+                                                    <input v-model="state.genericName" id="GenericName" type="text" class="form-control" :readonly="state.deleteMode" placeholder="e.g. Paracetamol">
+                                                </div>
+                                                <div class="col-md-3">
+                                                    <label for="Strength">Strength</label>
+                                                    <input v-model="state.strength" id="Strength" type="text" class="form-control" :readonly="state.deleteMode" placeholder="e.g. 500 mg">
+                                                </div>
+                                                <div class="col-md-3">
+                                                    <label for="DosageForm">Dosage Form</label>
+                                                    <input v-model="state.dosageForm" id="DosageForm" type="text" class="form-control" :readonly="state.deleteMode" placeholder="e.g. Tablet">
+                                                </div>
+                                            </div>
+                                            <div class="row mb-2">
+                                                <div class="col-md-4">
+                                                    <label for="DrugSchedule">Schedule / Class</label>
+                                                    <input v-model="state.drugSchedule" id="DrugSchedule" type="text" class="form-control" :readonly="state.deleteMode" placeholder="e.g. Schedule H, OTC">
+                                                </div>
+                                                <div class="col-md-5">
+                                                    <label for="StorageConditions">Storage Conditions</label>
+                                                    <input v-model="state.storageConditions" id="StorageConditions" type="text" class="form-control" :readonly="state.deleteMode" placeholder="e.g. Store below 25°C">
+                                                </div>
+                                                <div class="col-md-3 d-flex align-items-end">
+                                                    <div class="form-check form-switch mb-2">
+                                                        <input class="form-check-input" type="checkbox" v-model="state.requiresPrescription" id="RequiresPrescription" :disabled="state.deleteMode">
+                                                        <label class="form-check-label" for="RequiresPrescription">Requires prescription</label>
+                                                    </div>
+                                                </div>
+                                            </div>
+                                        </template>
+
                                         <div class="row mb-2">
                                             <div class="col-12">
                                                 <label for="Description">Description</label>

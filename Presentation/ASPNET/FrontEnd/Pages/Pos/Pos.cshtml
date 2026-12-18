@@ -1,0 +1,132 @@
+@page
+@{
+    ViewData["Title"] = "POS Terminal";
+}
+
+@section styles {
+    <link rel="stylesheet" href="~/css/pos.css" asp-append-version="true" />
+}
+
+<div id="app" v-cloak>
+    <div class="row g-3">
+        <!-- Product catalogue -->
+        <div class="col-lg-7">
+            <div class="card">
+                <div class="card-header d-flex align-items-center gap-2">
+                    <i class="fas fa-search"></i>
+                    <input v-model="state.search" type="text" class="form-control" placeholder="Scan barcode or search product by name/number...">
+                </div>
+                <div class="card-body pos-products">
+                    <div v-if="filteredProducts.length === 0" class="text-muted text-center py-4">
+                        <i class="fas fa-box-open me-2"></i>No products found.
+                    </div>
+                    <div class="pos-product-grid">
+                        <button type="button" class="pos-product-card" v-for="p in filteredProducts" :key="p.id" v-on:click="handler.addToCart(p)">
+                            <div class="pos-product-name">{{ p.name }}</div>
+                            <div class="pos-product-meta">{{ p.number }}</div>
+                            <div class="pos-product-price">{{ handler.money(p.unitPrice) }}</div>
+                            <span v-if="p.requiresPrescription" class="badge bg-warning text-dark pos-rx-badge"><i class="fas fa-prescription"></i> Rx</span>
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Cart & checkout -->
+        <div class="col-lg-5">
+            <div class="card">
+                <div class="card-header d-flex justify-content-between align-items-center">
+                    <span><i class="fas fa-shopping-cart me-2"></i>Cart</span>
+                    <button type="button" class="btn btn-sm btn-outline-secondary" v-on:click="handler.clearCart" v-if="state.cart.length">
+                        <i class="fas fa-trash me-1"></i>Clear
+                    </button>
+                </div>
+                <div class="card-body">
+                    <div v-if="state.cart.length === 0" class="text-muted text-center py-4">
+                        <i class="fas fa-cart-plus me-2"></i>Tap a product to add it.
+                    </div>
+                    <table class="table table-sm align-middle" v-else>
+                        <thead>
+                            <tr>
+                                <th>Item</th>
+                                <th style="width:90px" class="text-center">Qty</th>
+                                <th style="width:100px" class="text-end">Price</th>
+                                <th style="width:100px" class="text-end">Total</th>
+                                <th style="width:36px"></th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <tr v-for="(line, idx) in state.cart" :key="idx">
+                                <td>{{ line.name }}<span v-if="line.requiresPrescription" class="badge bg-warning text-dark ms-1">Rx</span></td>
+                                <td><input v-model.number="line.quantity" type="number" min="1" class="form-control form-control-sm text-center"></td>
+                                <td><input v-model.number="line.unitPrice" type="number" min="0" class="form-control form-control-sm text-end"></td>
+                                <td class="text-end">{{ handler.money(line.quantity * line.unitPrice) }}</td>
+                                <td class="text-center"><button type="button" class="btn btn-sm btn-link text-danger" v-on:click="handler.removeLine(idx)"><i class="fas fa-times"></i></button></td>
+                            </tr>
+                        </tbody>
+                    </table>
+
+                    <div class="d-flex justify-content-between pos-total">
+                        <span>Total</span>
+                        <span>{{ handler.money(cartTotal) }}</span>
+                    </div>
+
+                    <hr>
+
+                    <div class="mb-2">
+                        <label class="form-label">Warehouse <span class="text-danger">*</span></label>
+                        <select v-model="state.warehouseId" class="form-control">
+                            <option v-for="w in state.warehouses" v-bind:value="w.id">{{ w.name }}</option>
+                        </select>
+                    </div>
+
+                    <div class="mb-2">
+                        <label class="form-label">Customer</label>
+                        <select v-model="state.customerId" class="form-control">
+                            <option value="">Walk-in customer</option>
+                            <option v-for="c in state.customers" v-bind:value="c.id">{{ c.name }}</option>
+                        </select>
+                    </div>
+
+                    <div class="mb-2" v-if="needsPrescription">
+                        <label class="form-label">Prescription <span class="text-danger">*</span></label>
+                        <select v-model="state.prescriptionId" class="form-control">
+                            <option value="">— Select prescription —</option>
+                            <option v-for="rx in state.prescriptions" v-bind:value="rx.id">{{ rx.number }} — {{ rx.patientName }}</option>
+                        </select>
+                        <small class="text-muted">One or more items require a prescription.</small>
+                    </div>
+
+                    <div class="row mb-2">
+                        <div class="col-6">
+                            <label class="form-label">Payment Method</label>
+                            <select v-model="state.paymentMethodId" class="form-control">
+                                <option value="">— None —</option>
+                                <option v-for="m in state.paymentMethods" v-bind:value="m.id">{{ m.name }}</option>
+                            </select>
+                        </div>
+                        <div class="col-6">
+                            <label class="form-label">Amount Tendered</label>
+                            <input v-model.number="state.amountPaid" type="number" min="0" class="form-control text-end">
+                        </div>
+                    </div>
+
+                    <div class="d-flex justify-content-between pos-change" v-if="state.amountPaid > 0">
+                        <span>Change</span>
+                        <span>{{ handler.money(Math.max(0, state.amountPaid - cartTotal)) }}</span>
+                    </div>
+
+                    <button type="button" class="btn btn-primary btn-lg w-100 mt-2"
+                            v-on:click="handler.completeSale" v-bind:disabled="state.isSubmitting || state.cart.length === 0">
+                        <span class="spinner-border spinner-border-sm me-2" v-if="state.isSubmitting"></span>
+                        <i class="fas fa-check me-2" v-if="!state.isSubmitting"></i>Complete Sale
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+@section scripts {
+    <script src="~/FrontEnd/Pages/Pos/Pos.cshtml.js"></script>
+}

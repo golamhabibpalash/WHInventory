@@ -9,6 +9,14 @@ const App = {
             email: '',
             password: '',
             confirmPassword: '',
+            businessType: 0,
+            businessTypes: [
+                { value: 0, text: 'General Retail' },
+                { value: 1, text: 'Pharmacy' },
+                { value: 2, text: 'Grocery / Supermarket' },
+                { value: 3, text: 'Electronics' },
+                { value: 4, text: 'Other' }
+            ],
             isSubmitting: false,
             done: false,
             result: {},
@@ -94,7 +102,8 @@ const App = {
                     lastName: state.lastName,
                     email: state.email,
                     password: state.password,
-                    confirmPassword: state.confirmPassword
+                    confirmPassword: state.confirmPassword,
+                    businessType: state.businessType
                 });
 
                 if (response.data.code === 200) {

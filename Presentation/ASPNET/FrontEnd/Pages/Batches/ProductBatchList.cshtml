@@ -1,0 +1,98 @@
+@page
+@{
+    ViewData["Title"] = "Batch & Expiry";
+}
+
+<div id="app" v-cloak>
+    <div class="row" v-if="!state.capabilityEnabled">
+        <div class="col-12">
+            <div class="alert alert-secondary d-flex align-items-start gap-2">
+                <i class="fas fa-info-circle mt-1"></i>
+                <div>Batch &amp; expiry tracking is not enabled for your business type.</div>
+            </div>
+        </div>
+    </div>
+
+    <div class="row" v-else>
+        <div class="col-12">
+            <div class="alert alert-info d-flex align-items-start gap-2">
+                <i class="fas fa-info-circle mt-1"></i>
+                <div>
+                    Track stock by batch/lot number and expiry date. Batches are received through Goods
+                    Receive and dispensed first-expired-first-out. Expired batches cannot be sold.
+                </div>
+            </div>
+            <div class="grid-container">
+                <div ref="mainGridRef" id="MainGrid"></div>
+            </div>
+        </div>
+    </div>
+
+    <div class="modal fade" ref="mainModalRef" id="MainModal" tabindex="-1" aria-hidden="true" data-bs-backdrop="static">
+        <div class="modal-dialog modal-dialog-centered modal-lg">
+            <div class="modal-content">
+                <div class="modal-header" v-bind:class="state.deleteMode ? 'bg-danger text-white' : 'bg-primary text-white'">
+                    <h5 class="modal-title"><i class="fas fa-boxes-stacked me-2"></i>{{ state.mainTitle }}</h5>
+                    <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
+                </div>
+                <div class="modal-body">
+                    <div class="alert alert-warning" v-if="state.deleteMode">
+                        <i class="fas fa-exclamation-triangle me-2"></i>
+                        Deleting a batch hides it. Batches that already moved stock cannot be deleted.
+                    </div>
+
+                    <div class="row mb-2">
+                        <div class="col-md-6">
+                            <label class="form-label">Product <span class="text-danger">*</span></label>
+                            <select v-model="state.productId" class="form-control" v-bind:disabled="state.deleteMode || !!state.id">
+                                <option value="">— Select product —</option>
+                                <option v-for="p in state.products" v-bind:value="p.id">{{ p.name }}</option>
+                            </select>
+                            <label class="text-danger small">{{ state.errors.productId }}</label>
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label">Batch / Lot Number <span class="text-danger">*</span></label>
+                            <input v-model="state.batchNumber" type="text" class="form-control" placeholder="e.g. B-2026-001"
+                                   v-bind:disabled="state.deleteMode">
+                            <label class="text-danger small">{{ state.errors.batchNumber }}</label>
+                        </div>
+                    </div>
+
+                    <div class="row mb-2">
+                        <div class="col-md-6">
+                            <label class="form-label">Expiry Date</label>
+                            <input v-model="state.expiryDate" type="date" class="form-control" v-bind:disabled="state.deleteMode">
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label">Manufacture Date</label>
+                            <input v-model="state.manufactureDate" type="date" class="form-control" v-bind:disabled="state.deleteMode">
+                        </div>
+                    </div>
+
+                    <div class="row mb-2">
+                        <div class="col-12">
+                            <label class="form-label">Notes</label>
+                            <textarea v-model="state.notes" class="form-control" rows="2" v-bind:disabled="state.deleteMode"></textarea>
+                        </div>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal"><i class="fas fa-times me-2"></i>Close</button>
+                    <button type="button"
+                            class="btn"
+                            v-bind:class="state.deleteMode ? 'btn-danger' : 'btn-primary'"
+                            v-on:click="handler.handleSubmit"
+                            v-bind:disabled="state.isSubmitting">
+                        <span class="spinner-border spinner-border-sm me-2" v-if="state.isSubmitting"></span>
+                        <i v-if="!state.isSubmitting" v-bind:class="state.deleteMode ? 'fas fa-trash me-2' : 'fas fa-save me-2'"></i>
+                        <span>{{ state.isSubmitting ? 'Working...' : (state.deleteMode ? 'Delete' : 'Save') }}</span>
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+@section scripts {
+    <script src="~/FrontEnd/Pages/Batches/ProductBatchList.cshtml.js"></script>
+}

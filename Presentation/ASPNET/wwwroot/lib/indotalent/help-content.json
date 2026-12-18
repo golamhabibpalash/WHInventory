@@ -484,5 +484,60 @@
     "status": "active",
     "order": 120,
     "updated": "2026-10-31"
+  },
+  {
+    "pageId": "pos",
+    "title": "POS Terminal",
+    "description": "Ring up fast counter sales.",
+    "overview": "The POS terminal records a sale, moves the stock out and takes payment in one screen. It is available to every business type.",
+    "instructions": [
+      "Pick a warehouse to sell from (the first real warehouse is selected by default).",
+      "Search or scan a product and tap it to add it to the cart; adjust quantity or price inline.",
+      "Choose a customer (or leave it as walk-in), a payment method and the amount tendered.",
+      "Click Complete Sale to create the sales order, dispatch the stock and record the payment."
+    ],
+    "tips": [
+      "Change due is shown once you enter an amount tendered.",
+      "For pharmacies, items marked Rx require a linked prescription before the sale can complete.",
+      "Batch-tracked products are dispensed first-expired-first-out automatically."
+    ],
+    "status": "active",
+    "order": 45,
+    "updated": "2026-12-18"
+  },
+  {
+    "pageId": "batches",
+    "title": "Batch & Expiry",
+    "description": "Track stock by batch/lot number and expiry date.",
+    "overview": "Batches let you track each received lot of a product with its expiry date, so stock can be dispensed first-expired-first-out and near-expiry stock flagged. Available when your business type enables it (e.g. pharmacy, grocery).",
+    "instructions": [
+      "Click Add to register a batch: pick the product, enter the batch number and expiry date.",
+      "Receive stock into a batch through Goods Receive so on-hand is tracked per batch.",
+      "Edit or delete a batch from the toolbar; batches with movements cannot be deleted."
+    ],
+    "tips": [
+      "Expired batches are blocked from sale automatically.",
+      "On Hand shows the confirmed stock remaining in each batch across warehouses."
+    ],
+    "status": "active",
+    "order": 46,
+    "updated": "2026-12-18"
+  },
+  {
+    "pageId": "prescriptions",
+    "title": "Prescriptions",
+    "description": "Record patient prescriptions for dispensing.",
+    "overview": "Prescriptions capture the patient, prescriber and prescribed items. Products marked as prescription-only can only be sold at POS against one of these. Available to pharmacy business types.",
+    "instructions": [
+      "Click Add to record a prescription: enter patient and doctor details, then add prescribed items.",
+      "Set the status to Dispensed once the items have been handed over.",
+      "Link the prescription at POS when selling prescription-only products."
+    ],
+    "tips": [
+      "Mark a product as 'requires prescription' on the product screen to enforce this at POS."
+    ],
+    "status": "active",
+    "order": 47,
+    "updated": "2026-12-18"
   }
 ]

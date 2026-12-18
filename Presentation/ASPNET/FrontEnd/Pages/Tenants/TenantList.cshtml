@@ -56,6 +56,16 @@
                         </div>
                     </div>
 
+                    <div class="row mb-2">
+                        <div class="col-md-6">
+                            <label class="form-label">Business Type <span class="text-danger">*</span></label>
+                            <select v-model="state.businessType" class="form-control" v-bind:disabled="state.deleteMode">
+                                <option v-for="option in state.businessTypes" v-bind:value="option.value">{{ option.text }}</option>
+                            </select>
+                            <div class="form-text">Unlocks features for the vertical (e.g. batch &amp; expiry, prescriptions for pharmacies).</div>
+                        </div>
+                    </div>
+
                     <div class="row mb-2" v-if="state.id && !state.deleteMode">
                         <div class="col-12">
                             <div class="form-check form-switch">

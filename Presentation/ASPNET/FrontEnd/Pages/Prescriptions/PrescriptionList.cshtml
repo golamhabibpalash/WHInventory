@@ -1,0 +1,147 @@
+@page
+@{
+    ViewData["Title"] = "Prescriptions";
+}
+
+<div id="app" v-cloak>
+    <div class="row" v-if="!state.capabilityEnabled">
+        <div class="col-12">
+            <div class="alert alert-secondary d-flex align-items-start gap-2">
+                <i class="fas fa-info-circle mt-1"></i>
+                <div>The prescription workflow is not enabled for your business type.</div>
+            </div>
+        </div>
+    </div>
+
+    <div class="row" v-else>
+        <div class="col-12">
+            <div class="alert alert-info d-flex align-items-start gap-2">
+                <i class="fas fa-info-circle mt-1"></i>
+                <div>
+                    Record prescriptions for patients. Products marked "requires prescription" can only be
+                    dispensed at POS against one of these.
+                </div>
+            </div>
+            <div class="grid-container">
+                <div ref="mainGridRef" id="MainGrid"></div>
+            </div>
+        </div>
+    </div>
+
+    <div class="modal fade" ref="mainModalRef" id="MainModal" tabindex="-1" aria-hidden="true" data-bs-backdrop="static">
+        <div class="modal-dialog modal-dialog-centered modal-xl">
+            <div class="modal-content">
+                <div class="modal-header" v-bind:class="state.deleteMode ? 'bg-danger text-white' : 'bg-primary text-white'">
+                    <h5 class="modal-title"><i class="fas fa-prescription me-2"></i>{{ state.mainTitle }}</h5>
+                    <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
+                </div>
+                <div class="modal-body">
+                    <div class="alert alert-warning" v-if="state.deleteMode">
+                        <i class="fas fa-exclamation-triangle me-2"></i>Deleting a prescription hides it.
+                    </div>
+
+                    <div class="row mb-2">
+                        <div class="col-md-4">
+                            <label class="form-label">Patient Name <span class="text-danger">*</span></label>
+                            <input v-model="state.patientName" type="text" class="form-control" v-bind:disabled="state.deleteMode">
+                            <label class="text-danger small">{{ state.errors.patientName }}</label>
+                        </div>
+                        <div class="col-md-3">
+                            <label class="form-label">Phone</label>
+                            <input v-model="state.patientPhone" type="text" class="form-control" v-bind:disabled="state.deleteMode">
+                        </div>
+                        <div class="col-md-2">
+                            <label class="form-label">Age</label>
+                            <input v-model.number="state.patientAge" type="number" min="0" class="form-control" v-bind:disabled="state.deleteMode">
+                        </div>
+                        <div class="col-md-3">
+                            <label class="form-label">Date</label>
+                            <input v-model="state.prescriptionDate" type="date" class="form-control" v-bind:disabled="state.deleteMode">
+                        </div>
+                    </div>
+
+                    <div class="row mb-2">
+                        <div class="col-md-4">
+                            <label class="form-label">Doctor Name <span class="text-danger">*</span></label>
+                            <input v-model="state.doctorName" type="text" class="form-control" v-bind:disabled="state.deleteMode">
+                            <label class="text-danger small">{{ state.errors.doctorName }}</label>
+                        </div>
+                        <div class="col-md-3">
+                            <label class="form-label">Doctor Reg. No.</label>
+                            <input v-model="state.doctorRegNo" type="text" class="form-control" v-bind:disabled="state.deleteMode">
+                        </div>
+                        <div class="col-md-5">
+                            <label class="form-label">Status</label>
+                            <select v-model.number="state.status" class="form-control" v-bind:disabled="state.deleteMode">
+                                <option v-bind:value="0">Active</option>
+                                <option v-bind:value="1">Dispensed</option>
+                                <option v-bind:value="2">Cancelled</option>
+                            </select>
+                        </div>
+                    </div>
+
+                    <div class="row mb-2" v-if="!state.deleteMode">
+                        <div class="col-12">
+                            <label class="form-label d-flex justify-content-between align-items-center">
+                                <span>Prescribed Items</span>
+                                <button type="button" class="btn btn-sm btn-outline-primary" v-on:click="handler.addItem">
+                                    <i class="fas fa-plus me-1"></i>Add Item
+                                </button>
+                            </label>
+                            <table class="table table-sm align-middle">
+                                <thead>
+                                    <tr>
+                                        <th style="width:35%">Product</th>
+                                        <th style="width:15%">Dosage</th>
+                                        <th style="width:12%">Qty</th>
+                                        <th>Instructions</th>
+                                        <th style="width:40px"></th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    <tr v-for="(item, idx) in state.items" :key="idx">
+                                        <td>
+                                            <select v-model="item.productId" class="form-control form-control-sm">
+                                                <option value="">— Select —</option>
+                                                <option v-for="p in state.products" v-bind:value="p.id">{{ p.name }}</option>
+                                            </select>
+                                        </td>
+                                        <td><input v-model="item.dosage" type="text" class="form-control form-control-sm"></td>
+                                        <td><input v-model.number="item.quantity" type="number" min="1" class="form-control form-control-sm"></td>
+                                        <td><input v-model="item.instructions" type="text" class="form-control form-control-sm"></td>
+                                        <td class="text-center">
+                                            <button type="button" class="btn btn-sm btn-link text-danger" v-on:click="handler.removeItem(idx)"><i class="fas fa-times"></i></button>
+                                        </td>
+                                    </tr>
+                                    <tr v-if="state.items.length === 0">
+                                        <td colspan="5" class="text-muted text-center">No items. Click "Add Item".</td>
+                                    </tr>
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+
+                    <div class="row mb-2">
+                        <div class="col-12">
+                            <label class="form-label">Notes</label>
+                            <textarea v-model="state.notes" class="form-control" rows="2" v-bind:disabled="state.deleteMode"></textarea>
+                        </div>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal"><i class="fas fa-times me-2"></i>Close</button>
+                    <button type="button" class="btn" v-bind:class="state.deleteMode ? 'btn-danger' : 'btn-primary'"
+                            v-on:click="handler.handleSubmit" v-bind:disabled="state.isSubmitting">
+                        <span class="spinner-border spinner-border-sm me-2" v-if="state.isSubmitting"></span>
+                        <i v-if="!state.isSubmitting" v-bind:class="state.deleteMode ? 'fas fa-trash me-2' : 'fas fa-save me-2'"></i>
+                        <span>{{ state.isSubmitting ? 'Working...' : (state.deleteMode ? 'Delete' : 'Save') }}</span>
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+@section scripts {
+    <script src="~/FrontEnd/Pages/Prescriptions/PrescriptionList.cshtml.js"></script>
+}
