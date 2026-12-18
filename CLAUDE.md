@@ -103,6 +103,21 @@ Design notes: row-level `TenantId`, one-user-one-tenant, subdomain + JWT; enforc
 
 **Six system warehouses** (`Customer`, `Vendor`, `Transfer`, `Adjustment`, `StockCount`, `Scrapping`; `SystemWarehouse = true`) are seeded **per tenant** and act as virtual counterparties. Never delete or modify them. Real warehouses are selected with `.Where(x => x.SystemWarehouse == false)`.
 
+### Pricing
+
+A dedicated pricing subsystem sits alongside the product catalogue (features `PriceManager`, `PricePolicyManager`, `ProductPriceManager`, `QuantityBreakManager`, `PromotionManager`, `PriceHistoryManager`):
+- `PricePolicy` — a named, prioritised, date-ranged pricing ruleset (`Priority`, `IsActive`, `EffectiveFrom/To`).
+- `ProductPrice` — a product's price under a policy, resolved via `PricingCalculationMethod` (FixedPrice / markup / margin / formula) with floor/ceiling guards (`MinimumSellingPrice`, `MaximumDiscountPercent`).
+- `QuantityBreak` — tiered pricing bands (`MinQuantity`/`MaxQuantity` → `Price`) hung off a `ProductPrice`.
+- `Promotion` — time-boxed promotional price or discount for a product under a policy.
+- `PriceHistory` — audit trail of price changes.
+
+When resolving an effective price, respect `IsActive`, the effective date window, and `Priority` ordering.
+
+### Support Tickets
+
+A self-contained helpdesk module (features `TicketManager`, `TicketCategoryManager`, `TicketPriorityManager`, `TicketTagManager`): `Ticket` with `TicketComment`, `TicketHistory`, and many-to-many tags via `TicketTagMap`. Note `TicketCategory` and `TicketPriority` are **global (non-tenant-scoped) types** — see the multi-tenancy section.
+
 ### Number Sequences
 
 `NumberSequenceService.GenerateNumber(entityName, prefix, suffix)` generates human-readable document numbers (e.g. `"SO"` suffix for sales orders). Thread-safe via a lock; auto-creates the sequence row on first use.
@@ -119,7 +134,24 @@ Design notes: row-level `TenantId`, one-user-one-tenant, subdomain + JWT; enforc
 
 ### Subscriptions & Billing
 
-Tenants have a `TenantSubscription` against a `SubscriptionPlan` (seeded by `SubscriptionPlanSeeder`). `ISubscriptionQuotaService` enforces per-plan quotas for users, warehouses and products (called from `CreateUser`/`CreateWarehouse`/`CreateProduct`); `ISubscriptionGuard` drives read-only mode (exempt: root scope and tenants with no subscription row). Config: `appsettings.json` → `Subscription` (`DefaultPlanCode` backfills tenants without a plan at startup; `SignUpPlanCode`/`SignUpStatus` for new sign-ups) and `Stripe` (`Enabled: false` → `NullBillingGateway`, manual billing only). Implementation in `Infrastructure/SubscriptionManager/`.
+Tenants have a `TenantSubscription` against a `SubscriptionPlan` (seeded by `SubscriptionPlanSeeder`). `ISubscriptionQuotaService` enforces per-plan quotas for users, warehouses and products (called from `CreateUser`/`CreateWarehouse`/`CreateProduct`); `ISubscriptionGuard` drives read-only mode (exempt: root scope and tenants with no subscription row). The command-exemption marker interface is `Core/Application/Common/Services/SubscriptionManager/ISubscriptionExempt.cs` (implemented by billing/login/logout/account commands so they survive a lapse). Config: `appsettings.json` → `Subscription` (`DefaultPlanCode` backfills tenants without a plan at startup; `SignUpPlanCode`/`SignUpStatus` for new sign-ups) and `Stripe` (`Enabled: false` → `NullBillingGateway`, manual billing only). Implementation in `Infrastructure/SubscriptionManager/`.
+
+### Business Types & Capabilities (vertical gating)
+
+Each `Tenant` has a `BusinessType` (`GeneralRetail`, `Pharmacy`, `Grocery`, `Electronics`, `Other`), chosen at sign-up / tenant creation and fixed per tenant. A static map (`Core/Application/Common/Services/BusinessProfile/BusinessProfiles.cs`) resolves a business type to the capabilities it unlocks: `BatchExpiry`, `Prescriptions`, `DrugAttributes` (POS is available to every type, ungated).
+
+- `IBusinessProfileService` (impl `Infrastructure/BusinessProfileManager/`) is the single source of truth. It resolves the ambient tenant's type from the `Tenant` row (cached per request) and exposes `HasCapabilityAsync` / `EnsureCapabilityAsync`. **Root scope has every capability.**
+- Backend gating: capability-specific handlers call `EnsureCapabilityAsync(...)`, which throws `CapabilityNotEnabledException` → HTTP 403 (mapped in `CustomExceptionHandler`).
+- Frontend gating: `wwwroot/lib/indotalent/business-profile-manager.js` fetches `GET api/BusinessProfile/GetBusinessProfile` once and exposes `hasCapability(name)`; pages show/hide vertical features. Module **menu entries** (and their roles) always exist — capability only gates the functionality, not the route.
+
+Vertical features built on this:
+- **Batch & expiry** (`BatchExpiry`): `ProductBatch` entity; `InventoryTransaction.ProductBatchId` makes the ledger batch-aware (per-batch on-hand = Σ confirmed `Stock` for a batch). `BatchAllocationService` does FEFO picking (soonest expiry first, never expired) for outbound movements; goods-receipt/delivery inven-trans commands carry an optional `ProductBatchId`. Feature `BatchManager`, page `/Batches/ProductBatchList`.
+- **Drug attributes** (`DrugAttributes`): extra nullable `Product` columns (`GenericName`, `Strength`, `DosageForm`, `DrugSchedule`, `StorageConditions`, `RequiresPrescription`) written only when the capability is present; surfaced in the product form when enabled.
+- **Prescriptions** (`Prescriptions`): `Prescription` + `PrescriptionItem`; feature `PrescriptionManager`, page `/Prescriptions/PrescriptionList`. `SalesOrder.PrescriptionId` links a dispensing sale; POS requires a linked prescription when any line product has `RequiresPrescription`.
+
+### POS (fast counter sale)
+
+Available to **all** tenants. `PosManager/Commands/CreatePosSale` composes a confirmed `SalesOrder` + a confirmed `DeliveryOrder` (OUT movements via `InventoryTransactionService.DeliveryOrderCreateInvenTrans`, FEFO/batch-aware) + a received `Payment`, atomically. Page `/Pos/Pos` (`wwwroot/css/pos.css`). Module role `Pos`.
 
 ### Real-time Notifications
 
